@@ -34,3 +34,8 @@ playwright-report/
 
 # Shared verification ownership
 .verification-lock/
+
+# Local agent message board (league strategy; never commit)
+agent-board/
+# Third-party Fantasy Footballers exports (subscriber content; never commit)
+/fantasy-footballers-*.csv
