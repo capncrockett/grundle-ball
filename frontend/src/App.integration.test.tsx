@@ -4,6 +4,7 @@ import App from './App';
 import { renderWithRouter } from './test/testUtils';
 import { server } from './test/server';
 import { mockSleeperRostersAfter } from './test/fixtures/sleeper';
+import { mockPollNow } from './test/fixtures/polls';
 
 describe('App routing and navigation', () => {
   it('redirects "/" to "/standings" and highlights nav', async () => {
@@ -98,5 +99,14 @@ describe('App routing and navigation', () => {
     ).toBeInTheDocument();
     const banner = screen.getByRole('banner');
     expect(within(banner).getByRole('link', { name: /grundle bowl/i })).toHaveClass('btn-active');
+  });
+
+  it('routes to the polls from the header', async () => {
+    server.use(http.get('*/api/polls', () => HttpResponse.json({ now: mockPollNow, polls: [] })));
+    renderWithRouter(<App />, { route: '/polls' });
+
+    expect(await screen.findByRole('heading', { name: 'Polls' })).toBeInTheDocument();
+    const banner = screen.getByRole('banner');
+    expect(within(banner).getByRole('link', { name: 'Polls' })).toHaveClass('btn-active');
   });
 });

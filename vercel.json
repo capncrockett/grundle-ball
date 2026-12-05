@@ -1,11 +1,16 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-"rewrites": [
+  "rewrites": [
     {
-      "source": "/((?!docs/).*)",
+      "source": "/((?!docs/|api/).*)",
       "destination": "/index.html"
     }
   ],
+  "functions": {
+    "api/polls.ts": {
+      "includeFiles": "frontend/src/content/polls.json"
+    }
+  },
   "headers": [
     {
       "source": "/index.html",

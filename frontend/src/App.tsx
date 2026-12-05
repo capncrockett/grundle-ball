@@ -21,6 +21,8 @@ import { isDraftIntelHost } from './draftIntelAccess';
 
 const HistoryPage = lazy(() => import('./pages/HistoryPage'));
 const GrundleBowlStandingsPage = lazy(() => import('./pages/GrundleBowlStandingsPage'));
+const PollsPage = lazy(() => import('./pages/PollsPage'));
+const PollPage = lazy(() => import('./pages/PollPage'));
 // Public but unlisted: no nav link. See frontend/src/config/league.ts SISTER_LEAGUE.
 const SisterLeaguePage = lazy(() => import('./pages/SisterLeaguePage'));
 const draftIntelBuildEnabled =
@@ -199,6 +201,20 @@ export default function App() {
               }
             />
             <NavLink
+              to="/polls"
+              label="Polls"
+              icon={
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"
+                  />
+                </svg>
+              }
+            />
+            <NavLink
               to="/beta/grundle-bowl"
               label="Grundle Bowl"
               icon={
@@ -265,6 +281,34 @@ export default function App() {
             }
           />
           <Route path="/constitution" element={<ConstitutionPage />} />
+          <Route
+            path="/polls"
+            element={
+              <Suspense
+                fallback={
+                  <div className="flex justify-center py-16">
+                    <span className="loading loading-spinner loading-lg" />
+                  </div>
+                }
+              >
+                <PollsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/polls/:pollId"
+            element={
+              <Suspense
+                fallback={
+                  <div className="flex justify-center py-16">
+                    <span className="loading loading-spinner loading-lg" />
+                  </div>
+                }
+              >
+                <PollPage />
+              </Suspense>
+            }
+          />
           <Route
             path="/beta/grundle-bowl"
             element={

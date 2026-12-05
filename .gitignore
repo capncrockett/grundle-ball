@@ -42,3 +42,6 @@ agent-board/
 /strategy/
 # Safety net: a new export saved at the repository root is ignored too.
 /*.csv
+
+# Ballots saved by the local polls API during npm run dev (frontend/scripts/pollsDevApi.ts)
+.polls-dev/

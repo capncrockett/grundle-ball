@@ -3,6 +3,7 @@ import type { CSSOptions } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { shouldIncludeDraftIntelBuild } from './src/draftIntelAccess.ts';
+import { pollsDevApi } from './scripts/pollsDevApi.ts';
 
 const buildInfo = {
   gitRef: process.env.VERCEL_GIT_COMMIT_REF ?? process.env.GIT_REF ?? null,
@@ -28,6 +29,8 @@ export default defineConfig(({ command }) => ({
       // Skip Tailwind's Lightning CSS optimizer (it doesn't recognize @property yet)
       optimize: false,
     }), // Tailwind v4 integration
+    // /api/polls for `npm run dev`; Vercel serves the real function.
+    pollsDevApi(),
   ],
   css: {
     transformer: 'lightningcss',
