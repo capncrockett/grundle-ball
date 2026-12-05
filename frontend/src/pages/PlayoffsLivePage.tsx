@@ -112,25 +112,32 @@ export default function PlayoffsLivePage() {
         setError(null);
         setByeWeekPointsByTeamId(null);
 
-        // Fetch all required data in parallel
-        const [league, users, rosters, nflState, round1Matchups, round2Matchups, finalsMatchups] =
-          await Promise.all([
-            getLeague(LEAGUE_ID),
-            getLeagueUsers(LEAGUE_ID),
-            getLeagueRosters(LEAGUE_ID),
-            getNFLState(),
-            getLeagueMatchupsForWeek(LEAGUE_ID, PLAYOFF_WEEKS.round1),
-            getLeagueMatchupsForWeek(LEAGUE_ID, PLAYOFF_WEEKS.round2),
-            getLeagueMatchupsForWeek(LEAGUE_ID, PLAYOFF_WEEKS.finals),
-          ]);
+        const [league, users, rosters] = await Promise.all([
+          getLeague(LEAGUE_ID),
+          getLeagueUsers(LEAGUE_ID),
+          getLeagueRosters(LEAGUE_ID),
+        ]);
 
         // Build team data with seeds
         const merged = mergeRostersAndUsersToTeams(rosters, users, league);
         const withSeeds = computeSeeds(merged);
         const regularSeasonWeeks = regularSeasonWeeksFor(league);
         setFinalWeek(regularSeasonWeeks);
-        setLive(regularSeasonFinal(merged, regularSeasonWeeks));
         setTeams(withSeeds);
+
+        // The current week and playoff scores matter only once the bracket is
+        // live, so until then their requests are not made and cannot fail.
+        if (!regularSeasonFinal(merged, regularSeasonWeeks)) {
+          setLive(false);
+          return;
+        }
+
+        const [nflState, round1Matchups, round2Matchups, finalsMatchups] = await Promise.all([
+          getNFLState(),
+          getLeagueMatchupsForWeek(LEAGUE_ID, PLAYOFF_WEEKS.round1),
+          getLeagueMatchupsForWeek(LEAGUE_ID, PLAYOFF_WEEKS.round2),
+          getLeagueMatchupsForWeek(LEAGUE_ID, PLAYOFF_WEEKS.finals),
+        ]);
         const teamsById = new Map<number, Team>();
         withSeeds.forEach((team) => {
           teamsById.set(team.sleeperRosterId, team);
@@ -169,6 +176,7 @@ export default function PlayoffsLivePage() {
         });
 
         setSlots(bracketSlots);
+        setLive(true);
       } catch (err) {
         console.error(err);
         setError(err instanceof Error ? err.message : 'Unknown error');

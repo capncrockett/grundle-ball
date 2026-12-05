@@ -44,6 +44,44 @@ describe('PlayoffsLivePage', () => {
     expect(screen.queryByRole('button', { name: /reward mode/i })).not.toBeInTheDocument();
   });
 
+  it('waits for the final week without requesting playoff scores or the NFL week', async () => {
+    // The default fixtures stand at 13 of 14 games; these requests would fail if made.
+    const unused: string[] = [];
+    server.use(
+      http.get('https://api.sleeper.app/v1/league/:leagueId/matchups/:week', ({ request }) => {
+        unused.push(request.url);
+        return new HttpResponse(null, { status: 500 });
+      }),
+      http.get('https://api.sleeper.app/v1/state/nfl', ({ request }) => {
+        unused.push(request.url);
+        return new HttpResponse(null, { status: 500 });
+      }),
+    );
+    renderWithRouter(<PlayoffsLivePage />);
+
+    expect(await screen.findByTestId('playoffs-not-live')).toBeInTheDocument();
+    expect(screen.queryByText(/Failed to load live playoffs/i)).not.toBeInTheDocument();
+    expect(unused).toEqual([]);
+  });
+
+  it('shows an error, not the bracket, when playoff scores fail once live', async () => {
+    server.use(
+      http.get('https://api.sleeper.app/v1/league/:leagueId/rosters', () =>
+        HttpResponse.json(mockSleeperRostersAfter(14)),
+      ),
+      http.get(
+        'https://api.sleeper.app/v1/state/nfl',
+        () => new HttpResponse(null, { status: 500 }),
+      ),
+    );
+    renderWithRouter(<PlayoffsLivePage />);
+
+    expect(await screen.findByText(/Failed to load live playoffs/i)).toBeInTheDocument();
+    expect(screen.queryByTestId('playoffs-not-live')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /reward mode/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Champ Bowl' })).not.toBeInTheDocument();
+  });
+
   it('shows error message when data fails to load', async () => {
     server.use(...errorHandlers);
 
