@@ -30,6 +30,14 @@ export const regularSeasonWeeksFor = (league: SleeperLeague | null): number => {
 };
 
 /**
+ * True once Sleeper has recorded every regular-season game for every team,
+ * which is when the playoff bracket is set. Records change only after Sleeper
+ * processes a finished week, so a final week still in progress does not count.
+ */
+export const regularSeasonFinal = (teams: Team[], regularSeasonWeeks: number): boolean =>
+  teams.length > 0 && teams.every((team) => gamesPlayed(team) >= regularSeasonWeeks);
+
+/**
  * Sleeper pairings for every regular-season week not yet reflected in the
  * records. Returns null when Sleeper cannot supply them; ranges then fall
  * back to the schedule-free bound.

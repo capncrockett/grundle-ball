@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import PlayoffsPage from './PlayoffsPage';
 import { renderWithRouter } from '../test/testUtils';
@@ -9,14 +9,53 @@ import type { SleeperMatchup } from '../api/sleeper';
 import {
   mockSleeperLeague,
   mockSleeperRosters,
+  mockSleeperRostersAfter,
   mockPlayoffWinnersBracket,
   mockPlayoffLosersBracket,
 } from '../test/fixtures/sleeper';
 
 const SLEEPER_BASE = 'https://api.sleeper.app/v1';
 
+// The default fixtures stand at 13 of 14 regular-season games. This finishes the season.
+const finishRegularSeason = () => {
+  server.use(
+    http.get(`${SLEEPER_BASE}/league/:leagueId/rosters`, () =>
+      HttpResponse.json(mockSleeperRostersAfter(14)),
+    ),
+  );
+};
+
 describe('PlayoffsPage', () => {
-  it('renders live and preview brackets while the optional race schedule is pending', async () => {
+  it('opens on If Today, holding Live until Sleeper records the final week', async () => {
+    renderWithRouter(<PlayoffsPage />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Projected Championship Bracket' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'If Today' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByText('Bubble Watch')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Live Playoffs' }));
+    // Sleeper's bracket already exists (the fixtures publish one), but it only
+    // mirrors the standings until Week 14 is final, so Live shows a notice instead.
+    expect(screen.getByTestId('playoffs-not-live')).toHaveTextContent(
+      'The playoffs go live once Week 14 is officially final on Sleeper. Until then, If Today shows the bracket as if the season ended today.',
+    );
+    expect(screen.queryByRole('heading', { name: 'Championship Bracket' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Consolation Bracket' })).not.toBeInTheDocument();
+
+    fireEvent.click(
+      within(screen.getByTestId('playoffs-not-live')).getByRole('button', { name: 'If Today' }),
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Projected Championship Bracket' }),
+    ).toBeInTheDocument();
+  });
+
+  it('renders the preview while the optional race schedule is pending', async () => {
     let resolveSchedule!: (value: SleeperMatchup[]) => void;
     const schedule = new Promise<SleeperMatchup[]>((resolve) => {
       resolveSchedule = resolve;
@@ -27,12 +66,10 @@ describe('PlayoffsPage', () => {
     const view = renderWithRouter(<PlayoffsPage />);
 
     try {
-      await screen.findByRole('heading', { name: 'Championship Bracket' });
-      expect(matchupsSpy).toHaveBeenCalled();
-      fireEvent.click(screen.getByRole('button', { name: 'If Today' }));
       expect(
-        screen.getByRole('heading', { name: 'Projected Championship Bracket' }),
+        await screen.findByRole('heading', { name: 'Projected Championship Bracket' }),
       ).toBeInTheDocument();
+      expect(matchupsSpy).toHaveBeenCalled();
       expect(screen.getByText('Bubble Watch')).toBeInTheDocument();
     } finally {
       view.unmount();
@@ -44,7 +81,8 @@ describe('PlayoffsPage', () => {
     }
   });
 
-  it('renders the official bracket mirrored directly from Sleeper', async () => {
+  it('opens on Live once the regular season is final, mirroring Sleeper directly', async () => {
+    finishRegularSeason();
     renderWithRouter(<PlayoffsPage />);
 
     expect(await screen.findByRole('heading', { name: /^playoffs$/i })).toBeInTheDocument();
@@ -68,15 +106,18 @@ describe('PlayoffsPage', () => {
     expect(screen.getAllByTestId('sleeper-bracket-grid')).toHaveLength(2);
     expect(screen.getAllByText('Week 15')).toHaveLength(2);
     expect(screen.getAllByText('Finals')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Live Playoffs' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.queryByTestId('playoffs-not-live')).not.toBeInTheDocument();
   });
 
-  it('switches to the current race and back without replacing official results', async () => {
+  it('switches to the preview and back without replacing official results', async () => {
+    finishRegularSeason();
     renderWithRouter(<PlayoffsPage />);
     await screen.findByRole('heading', { name: 'Championship Bracket' });
     fireEvent.click(screen.getByRole('button', { name: 'If Today' }));
-    expect(await screen.findByText('Bubble Watch')).toBeInTheDocument();
-    expect(screen.getByText('Bye Chase')).toBeInTheDocument();
-    expect(screen.getByText('Division Races')).toBeInTheDocument();
     // The default fixtures lack completed scores, so odds stay hidden.
     expect(screen.queryByTestId('race-odds')).not.toBeInTheDocument();
     expect(
@@ -123,8 +164,6 @@ describe('PlayoffsPage', () => {
 
     try {
       renderWithRouter(<PlayoffsPage />);
-      await screen.findByRole('heading', { name: 'Championship Bracket' });
-      fireEvent.click(screen.getByRole('button', { name: 'If Today' }));
 
       const odds = await screen.findAllByTestId('race-odds');
       expect(odds.map((line) => line.textContent)).toEqual([
@@ -138,6 +177,7 @@ describe('PlayoffsPage', () => {
   });
 
   it('keeps the preview available when the published bracket fails', async () => {
+    finishRegularSeason();
     server.use(
       http.get(
         `${SLEEPER_BASE}/league/:leagueId/winners_bracket`,
@@ -153,6 +193,7 @@ describe('PlayoffsPage', () => {
   });
 
   it('keeps live and preview brackets when NFL state fails, without race claims', async () => {
+    finishRegularSeason();
     server.use(
       http.get(`${SLEEPER_BASE}/state/nfl`, () => new HttpResponse(null, { status: 500 })),
     );
@@ -173,15 +214,13 @@ describe('PlayoffsPage', () => {
       ),
     );
     renderWithRouter(<PlayoffsPage />);
-    await screen.findByRole('heading', { name: 'Championship Bracket' });
-    fireEvent.click(screen.getByRole('button', { name: 'If Today' }));
-    expect(screen.queryByText('Bubble Watch')).not.toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: 'Projected Championship Bracket' }),
+      await screen.findByRole('heading', { name: 'Projected Championship Bracket' }),
     ).toBeInTheDocument();
+    expect(screen.queryByText('Bubble Watch')).not.toBeInTheDocument();
   });
 
-  it('marks Sleeper bracket seeds as provisional before games are played', async () => {
+  it('keeps Sleeper preseason bracket seeds off Live', async () => {
     const preseasonRosters = mockSleeperRosters.map((roster) => ({
       ...roster,
       settings: {
@@ -217,20 +256,22 @@ describe('PlayoffsPage', () => {
 
     renderWithRouter(<PlayoffsPage />);
 
-    expect(await screen.findByTestId('playoffs-provisional')).toHaveTextContent(
-      /2026 bracket structure.*preseason seeds are provisional/i,
-    );
-    expect(
-      await screen.findByRole('heading', { name: /championship bracket/i }),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'If Today' }));
-    expect(screen.getByText(/once regular-season games/)).toBeInTheDocument();
+    expect(await screen.findByText(/once regular-season games/)).toBeInTheDocument();
     expect(screen.queryByText('Bubble Watch')).not.toBeInTheDocument();
     expect(screen.queryByText(/^Seed \d+$/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Live Playoffs' }));
+    expect(screen.getByTestId('playoffs-not-live')).toHaveTextContent(
+      /Week 14 is officially final/,
+    );
+    expect(screen.queryByRole('heading', { name: 'Championship Bracket' })).not.toBeInTheDocument();
   });
 
-  it('shows a placeholder before the bracket has been seeded', async () => {
+  it('shows a placeholder when the season is final but Sleeper has no bracket yet', async () => {
     server.use(
+      // Playoffs start in Week 16 here, so a final regular season is 15 games.
+      http.get(`${SLEEPER_BASE}/league/:leagueId/rosters`, () =>
+        HttpResponse.json(mockSleeperRostersAfter(15)),
+      ),
       http.get(`${SLEEPER_BASE}/league/:leagueId`, () =>
         HttpResponse.json({
           ...mockSleeperLeague,
@@ -255,6 +296,7 @@ describe('PlayoffsPage', () => {
     // their commissioner hasn't configured it. `0` is still a `number`, so
     // it must be treated the same as "not configured" instead of literally
     // producing "Week 0".
+    finishRegularSeason();
     server.use(
       http.get(`${SLEEPER_BASE}/league/:leagueId`, () =>
         HttpResponse.json({

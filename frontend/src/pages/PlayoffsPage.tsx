@@ -3,6 +3,10 @@
 // The official Playoffs page. Renders Sleeper's real winners_bracket /
 // losers_bracket directly - no custom cross-bracket routing. See
 // src/sleeperBracket/resolveBracket.ts for the transform.
+//
+// Until Sleeper records the final regular-season week, its bracket only
+// mirrors the current standings, so Live shows a notice instead and the page
+// opens on If Today. Once the regular season is final, it opens on Live.
 
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -32,13 +36,18 @@ import {
   computeGrundleSeedRanges,
   gamesPlayed,
   loadRemainingGames,
+  regularSeasonFinal,
   regularSeasonWeeksFor,
 } from '../utils/grundleSeedRanges';
 import { loadCompletedScores, simulateGrundleSeason } from '../utils/grundleOdds';
+import { PlayoffsNotLiveNotice } from '../components/common/PlayoffsNotLiveNotice';
 import { LEAGUE_ID } from '../config/league';
 
+type PlayoffView = 'live' | 'if-today';
+
 export default function PlayoffsPage() {
-  const [view, setView] = useState<'live' | 'if-today'>('live');
+  // null until a reader picks a view; the default then follows the season.
+  const [chosenView, setChosenView] = useState<PlayoffView | null>(null);
   const [currentWeek, setCurrentWeek] = useState<number | null>(null);
   const [previewWarning, setPreviewWarning] = useState<string | null>(null);
   const [bracketError, setBracketError] = useState<string | null>(null);
@@ -122,7 +131,8 @@ export default function PlayoffsPage() {
   const hasBracketResult = [...winners, ...losers].some(
     (matchup) => matchup.winnerRosterId !== null || matchup.loserRosterId !== null,
   );
-  const isProvisional = hasBracket && !hasCompletedGame && !hasBracketResult;
+  const regularSeasonWeeks = regularSeasonWeeksFor(league);
+  const playoffsLive = hasBracketResult || regularSeasonFinal(teams, regularSeasonWeeks);
   const playoffWeekStart =
     typeof league?.settings.playoff_week_start === 'number' &&
     league.settings.playoff_week_start > 0
@@ -147,7 +157,6 @@ export default function PlayoffsPage() {
   );
   const narratives = useMemo(() => {
     if (currentWeek == null || !hasCompletedGame) return null;
-    const regularSeasonWeeks = regularSeasonWeeksFor(league);
     const simulation = simulateGrundleSeason(
       seededTeams,
       remainingGames,
@@ -160,16 +169,25 @@ export default function PlayoffsPage() {
       computeGrundleSeedRanges(seededTeams, remainingGames, regularSeasonWeeks),
       simulation.scheduleComplete ? simulation.outlooks : undefined,
     );
-  }, [seededTeams, currentWeek, hasCompletedGame, remainingGames, completedScores, league]);
+  }, [
+    seededTeams,
+    currentWeek,
+    hasCompletedGame,
+    remainingGames,
+    completedScores,
+    regularSeasonWeeks,
+  ]);
   const supportsPreview = playoffTeams === 6;
+  // Without a preview to fall back on, Live (and its notice) is the only view.
+  const view = chosenView ?? (playoffsLive || !supportsPreview ? 'live' : 'if-today');
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-6 space-y-8">
       <div>
         <h1 className="text-2xl font-bold">Playoffs</h1>
         <p className="text-sm text-base-content/60">
-          {league ? `${league.season} official bracket` : 'The official bracket'}, mirrored directly
-          from Sleeper. Use If Today to preview the current playoff race.
+          Live shows {league ? `the ${league.season}` : 'the'} official bracket from Sleeper once
+          the regular season is final. If Today previews the bracket as if the season ended now.
         </p>
       </div>
 
@@ -179,7 +197,7 @@ export default function PlayoffsPage() {
             className={`btn join-item ${view === 'live' ? 'btn-primary' : ''}`}
             aria-pressed={view === 'live'}
             onClick={() => {
-              setView('live');
+              setChosenView('live');
             }}
           >
             Live Playoffs
@@ -188,7 +206,7 @@ export default function PlayoffsPage() {
             className={`btn join-item ${view === 'if-today' ? 'btn-primary' : ''}`}
             aria-pressed={view === 'if-today'}
             onClick={() => {
-              setView('if-today');
+              setChosenView('if-today');
             }}
           >
             If Today
@@ -258,7 +276,29 @@ export default function PlayoffsPage() {
           )}
         </div>
       )}
-      {view === 'live' && !isLoading && !error && bracketError && (
+      {view === 'live' && !isLoading && !error && !playoffsLive && (
+        <PlayoffsNotLiveNotice
+          finalWeek={regularSeasonWeeks}
+          ifToday={
+            supportsPreview ? (
+              <button
+                type="button"
+                className="link font-semibold"
+                onClick={() => {
+                  setChosenView('if-today');
+                }}
+              >
+                If Today
+              </button>
+            ) : (
+              <Link to="/standings" className="link font-semibold">
+                Standings
+              </Link>
+            )
+          }
+        />
+      )}
+      {view === 'live' && !isLoading && !error && playoffsLive && bracketError && (
         <div className="alert alert-error">Failed to load the playoff bracket: {bracketError}</div>
       )}
       {isLoading && (
@@ -273,7 +313,7 @@ export default function PlayoffsPage() {
         </div>
       )}
 
-      {view === 'live' && !isLoading && !error && !bracketError && !hasBracket && (
+      {view === 'live' && !isLoading && !error && playoffsLive && !bracketError && !hasBracket && (
         <div className="alert" data-testid="playoffs-not-started">
           <span>
             Playoffs haven&apos;t been seeded yet. Sleeper is configured to begin the bracket in
@@ -286,16 +326,7 @@ export default function PlayoffsPage() {
         </div>
       )}
 
-      {view === 'live' && !isLoading && !error && !bracketError && isProvisional && (
-        <div className="alert alert-info" data-testid="playoffs-provisional">
-          <span>
-            Sleeper has published the {league?.season ?? 'current'} bracket structure, but these
-            preseason seeds are provisional. They will change as the standings take shape.
-          </span>
-        </div>
-      )}
-
-      {view === 'live' && !isLoading && !error && !bracketError && hasBracket && (
+      {view === 'live' && !isLoading && !error && playoffsLive && !bracketError && hasBracket && (
         <div className="space-y-10">
           {winners.length > 0 && (
             <SleeperBracketBoard
