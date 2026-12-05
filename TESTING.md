@@ -114,6 +114,7 @@ Jest uses jsdom, React Testing Library, and MSW-backed fixtures. It excludes `fr
 - `matchups.spec.ts`: mocked Sleeper/ESPN matchup data and week switching.
 - `standings.spec.ts`: mocked 2026 preseason divisions without fabricated seeds or performance claims.
 - `theme.spec.ts`: theme selection and persistence across reloads.
+- `polls.spec.ts`: mocked polls function and Sleeper teams; voting from the header link through a recorded ballot, the remembered team, a closed poll's results, and no sideways scrolling on desktop or iPhone.
 - Both Chromium desktop and the iPhone 12 device profile run for every Playwright invocation.
 
 Most smoke checks target the configured deployment and therefore exercise its current API environment. The dedicated Matchups flow and ESPN error-path smoke intercept external API calls with fixtures for deterministic assertions.

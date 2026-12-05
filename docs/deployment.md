@@ -5,7 +5,8 @@ Grundle Ball is deployed as a static Vite SPA on Vercel. This document separates
 ## Repository-confirmed deployment shape
 
 - GitHub repository: `capncrockett/grundle-ball`.
-- Application: `frontend/` React + Vite workspace; no server-side rendering or runtime Node server.
+- Application: `frontend/` React + Vite workspace; no server-side rendering.
+- Functions: `api/polls.ts` is the only Vercel function. It records league poll votes in the private Blob store `grundle-ball-blob` (see [polls.md](polls.md)).
 - Expected install command: `npm ci` from the repository root.
 - Expected build command: `npm run build -w frontend`.
 - Build output: `frontend/dist`.
@@ -23,7 +24,8 @@ These checks do not verify every SPA route, external API call, mobile layout, or
 
 The root `vercel.json` provides:
 
-- SPA fallback rewrites to `/index.html` for all paths except `/docs/`.
+- SPA fallback rewrites to `/index.html` for all paths except `/docs/` and `/api/`.
+- `frontend/src/content/polls.json` bundled with the polls function (`includeFiles`).
 - Direct static serving for constitution documents under `/docs/`.
 - Revalidation headers for `/` and `/index.html`.
 - Long-lived immutable caching for hashed `/assets/*` files.
@@ -33,6 +35,8 @@ The root `vercel.json` provides:
 ## Runtime services and secrets
 
 The browser makes unauthenticated requests to Sleeper and ESPN. No private application API key is required for current user-facing features.
+
+League polls need the Vercel Blob store connected to the project for Production and for Preview (Preview lets a release branch be tested end to end). Connecting the store provides `BLOB_STORE_ID`, and the function signs in with the deployment's OIDC token, so no long-lived Blob token is needed. Non-production deployments keep their ballots under `preview/` in the same store. If the store is not connected, `/polls` shows "Polls are unavailable right now" and the rest of the site is unaffected.
 
 Current environment variables are test/deployment controls rather than app configuration:
 
@@ -122,6 +126,10 @@ Verify the cache headers from `vercel.json` are active for `/` and `/index.html`
 
 Inspect the user-visible error and network response separately for Sleeper and ESPN. The current architecture has no proxy/cache layer to absorb upstream CORS, availability, or response-shape changes.
 
+### Polls unavailable
+
+`/api/polls` returns "Polls are unavailable right now" when it cannot load `polls.json` or reach Blob. Check the function's logs in Vercel: a validation message means a bad `polls.json` edit, and an authentication error means the Blob store is not connected to that environment.
+
 ## Deferred backend
 
-The `backend/` workspace is maintenance tooling, not a deployed proxy. A hosted store, scheduled history updater, or runtime API would change this deployment shape and must be documented when implemented; the outstanding decisions are in `backend/TODO.md`.
+The `backend/` workspace is maintenance tooling, not a deployed proxy. The polls function is the one runtime API; any further hosted store, scheduled history updater, or runtime API would change this deployment shape and must be documented when implemented. The outstanding history-storage decisions are in `backend/TODO.md`.

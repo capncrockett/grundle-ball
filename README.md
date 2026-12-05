@@ -72,6 +72,8 @@ Production is hosted at <https://grundle-ball.vercel.app>. A live root check ret
 | `/history`                     | Historical draftboards and Team-specific keeper designations                                 |
 | `/local/draft-intel`           | Restricted local/staging draft patterns, ADP, mock, and IDP planning tools                   |
 | `/constitution`                | Current in-repo constitution and review-draft PDF link                                       |
+| `/polls`                       | League polls: open, upcoming, and closed                                                     |
+| `/polls/:pollId`               | One poll: vote as your team, see who has voted, and the results once it closes               |
 | `/sister-league`               | Unlisted Sister League (separate ESPN league) outlook, bubble watch, and scoring             |
 | `/beta/grundle-bowl`           | Opens the Beta's If Today view until the regular season is final, then Live                  |
 | `/beta/grundle-bowl/standings` | Standings under the proposal, with Outlook bars by starting spot                             |
@@ -83,6 +85,7 @@ Legacy `/playoffs/live` and `/playoffs/if-today` links redirect to the correspon
 ## Data and configuration
 
 - The browser calls Sleeper's public API directly. The Matchups page also calls ESPN's public NFL scoreboard endpoint to determine whether starters' games are complete.
+- League polls are checked in at `frontend/src/content/polls.json`. Votes go through the site's one Vercel function, `api/polls.ts`, to a private Vercel Blob store. See [`docs/polls.md`](docs/polls.md) to add a poll or audit votes.
 - League targeting is code-configured. `frontend/src/config/league.ts` exports the confirmed 2026 Sleeper league ID (`1385053148233621511`) used by every frontend page, the Playwright Matchups test, and the backend history updater's default. The updater can still target another league explicitly with `--league=<id>`.
 - `frontend/src/data/matchupHistoryStore.json` is a checked-in snapshot used by standings insights. Every row carries a Sleeper league ID and season; the current rows are explicitly labeled as 2025 history, and Standings selects only the active league/season. The maintenance syntax is:
 
@@ -116,4 +119,5 @@ Legacy `/playoffs/live` and `/playoffs/if-today` links redirect to the correspon
 - [`docs/deployment.md`](docs/deployment.md): Vercel and release operations
 - [`docs/versioning.md`](docs/versioning.md): semantic-versioning and release-branch policy
 - [`docs/sleeper-api.md`](docs/sleeper-api.md): external API calls used by the app
+- [`docs/polls.md`](docs/polls.md): adding polls, vote counting, and where votes are stored
 - [`ROADMAP.md`](ROADMAP.md): active and deferred work
