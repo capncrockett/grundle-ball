@@ -32,7 +32,7 @@ import {
 } from '../components/common/outlookSegments';
 import { StickyTableHeader, type TableColumn } from '../components/common/StickyTableHeader';
 import { computeStandingsInsights, MIN_GAMES_FOR_INSIGHTS } from './standingsInsights';
-import { STANDINGS_GLOSSARY } from './narratives.tsx';
+import { STANDINGS_GLOSSARY, type GlossaryEntry } from './narratives.tsx';
 import {
   findMatchupForTeam,
   getLatestCompletedWeek,
@@ -109,6 +109,8 @@ export type StandingsView = {
   lead?: ReactNode;
   outlook: { segments: OutlookSegment[]; total: OutlookTotal };
   tableLabel: string;
+  /** Badge tooltips and the glossary card, for a view whose postseason differs. */
+  glossary?: GlossaryEntry[];
 };
 
 export function StandingsPage({ view }: { view?: StandingsView }) {
@@ -157,6 +159,7 @@ export function StandingsPage({ view }: { view?: StandingsView }) {
   );
   const outlookSegments = view?.outlook.segments ?? leagueOutlookSegments;
   const outlookTotal = view?.outlook.total ?? playoffOutlookTotal(GRUNDLE_PLAYOFF_TEAMS);
+  const glossary = view?.glossary ?? STANDINGS_GLOSSARY;
 
   const storedMatchups = useMemo(
     () =>
@@ -649,8 +652,7 @@ export function StandingsPage({ view }: { view?: StandingsView }) {
                                       <span
                                         key={code}
                                         title={
-                                          STANDINGS_GLOSSARY.find((g) => g.code === code)
-                                            ?.description ?? ''
+                                          glossary.find((g) => g.code === code)?.description ?? ''
                                         }
                                       >
                                         {code}
@@ -715,7 +717,7 @@ export function StandingsPage({ view }: { view?: StandingsView }) {
                 <div className="card-body p-4 space-y-1">
                   <h3 className="card-title text-sm">Standings Glossary</h3>
                   <ul className="text-sm leading-snug space-y-1">
-                    {STANDINGS_GLOSSARY.map((entry) => (
+                    {glossary.map((entry) => (
                       <li key={entry.code}>
                         <span className="font-semibold">{entry.code}</span> - {entry.description}
                       </li>

@@ -6,6 +6,7 @@
 // change. See bracket/outlook.ts.
 
 import { StandingsPage, type StandingsView } from './StandingsPage';
+import { STANDINGS_GLOSSARY } from './narratives.tsx';
 import { GRUNDLE_BOWL_OUTLOOK_SEGMENTS, GRUNDLE_BOWL_OUTLOOK_TOTAL } from '../bracket/outlook';
 
 const SEED_PATHS = [
@@ -46,6 +47,10 @@ const GRUNDLE_BOWL_VIEW: StandingsView = {
   ),
   outlook: { segments: GRUNDLE_BOWL_OUTLOOK_SEGMENTS, total: GRUNDLE_BOWL_OUTLOOK_TOTAL },
   tableLabel: 'Grundle Bowl standings',
+  // Every seed plays on in the proposal, so x marks a Champ Bowl spot, not the playoffs.
+  glossary: STANDINGS_GLOSSARY.map((entry) =>
+    entry.code === 'x' ? { ...entry, description: 'Clinched a Champ Bowl spot' } : entry,
+  ),
 };
 
 export default function GrundleBowlStandingsPage() {

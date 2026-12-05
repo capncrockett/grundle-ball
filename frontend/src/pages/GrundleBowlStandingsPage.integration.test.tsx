@@ -145,6 +145,22 @@ describe('GrundleBowlStandingsPage', () => {
     );
   });
 
+  it('names a clinch a Champ Bowl spot, since every seed plays on in the proposal', async () => {
+    render(<GrundleBowlStandingsPage />);
+
+    const table = await screen.findByRole('table', { name: 'Grundle Bowl standings' });
+    const leader = within(table)
+      .getAllByRole('row')
+      .find((row) => within(row).queryByText("Big Ol' TDs", { exact: true }));
+    if (!leader) throw new Error("No row for Big Ol' TDs");
+    expect(within(leader).getByTitle('Clinched a Champ Bowl spot')).toHaveTextContent('x');
+    expect(screen.queryByTitle('Clinched Playoffs')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toContain(
+      'x - Clinched a Champ Bowl spot',
+    );
+    expect(screen.queryByText(/Clinched Playoffs/)).not.toBeInTheDocument();
+  });
+
   it('drops the Outlook column once the regular season is final', async () => {
     jest.spyOn(sleeperApi, 'getLeagueRosters').mockResolvedValue(mockSleeperRostersAfter(14));
     render(<GrundleBowlStandingsPage />);

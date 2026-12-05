@@ -34,15 +34,17 @@ export type GlossaryEntry = {
   example?: string;
 };
 
+// Only the codes the Standings table shows: its badges (x, y, z, *, 6), the
+// B/W column, and the sc marker.
 export const STANDINGS_GLOSSARY: GlossaryEntry[] = [
   { code: 'x', description: 'Clinched Playoffs' },
   { code: 'y', description: 'Clinched Division' },
   { code: 'z', description: 'Clinched First-Round Bye' },
   { code: '*', description: 'Clinched No. 1 Overall Seed' },
-  { code: 'e', description: 'Eliminated From Playoff Contention' },
   {
     code: '6',
-    description: 'Currently holds the 6th seed (highest PF among non-division-winners)',
+    description:
+      'Currently holds the 6th seed (most Points For among the teams left after Seeds 1-5)',
   },
   {
     code: 'bw',
