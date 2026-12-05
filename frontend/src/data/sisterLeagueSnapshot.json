@@ -2,8 +2,8 @@
   "leagueId": "346160653",
   "seasonId": 2026,
   "leagueName": "GL 2026 League",
-  "fetchedAt": "2026-11-21T06:39:11.318Z",
-  "currentMatchupPeriod": 11,
+  "fetchedAt": "2026-12-04T23:32:39.595Z",
+  "currentMatchupPeriod": 13,
   "regularSeasonWeeks": 14,
   "playoffTeamCount": 6,
   "playoffByeCount": 2,
@@ -11,127 +11,127 @@
     {
       "id": 9,
       "name": "V's Spirited Team",
-      "wins": 8,
-      "losses": 2,
+      "wins": 9,
+      "losses": 3,
       "ties": 0,
-      "pointsFor": 1185.9,
+      "pointsFor": 1434.46,
       "seed": 1
     },
     {
       "id": 10,
       "name": "Las Chivas",
-      "wins": 8,
-      "losses": 2,
+      "wins": 9,
+      "losses": 3,
       "ties": 0,
-      "pointsFor": 1151.66,
+      "pointsFor": 1430.72,
       "seed": 2
     },
     {
-      "id": 18,
-      "name": "C's Cool Team",
-      "wins": 7,
+      "id": 15,
+      "name": "Team Blue82",
+      "wins": 9,
       "losses": 3,
       "ties": 0,
-      "pointsFor": 1296.88,
+      "pointsFor": 1367.28,
       "seed": 3
     },
     {
       "id": 1,
       "name": "All Too Swift",
-      "wins": 7,
-      "losses": 3,
+      "wins": 8,
+      "losses": 4,
       "ties": 0,
-      "pointsFor": 1254.68,
+      "pointsFor": 1540.32,
       "seed": 4
     },
     {
-      "id": 15,
-      "name": "Team Blue82",
-      "wins": 7,
-      "losses": 3,
+      "id": 18,
+      "name": "C's Cool Team",
+      "wins": 8,
+      "losses": 4,
       "ties": 0,
-      "pointsFor": 1132.58,
+      "pointsFor": 1473,
       "seed": 5
     },
     {
       "id": 7,
       "name": "Diamond Dogs",
-      "wins": 7,
-      "losses": 3,
+      "wins": 8,
+      "losses": 4,
       "ties": 0,
-      "pointsFor": 1129.4,
+      "pointsFor": 1373.26,
       "seed": 6
     },
     {
       "id": 11,
       "name": "B the Crusher",
-      "wins": 5,
-      "losses": 5,
+      "wins": 6,
+      "losses": 6,
       "ties": 0,
-      "pointsFor": 1195.62,
+      "pointsFor": 1419.04,
       "seed": 7
+    },
+    {
+      "id": 14,
+      "name": "Maybe this year",
+      "wins": 6,
+      "losses": 6,
+      "ties": 0,
+      "pointsFor": 1201.98,
+      "seed": 8
+    },
+    {
+      "id": 17,
+      "name": "King Tet",
+      "wins": 5,
+      "losses": 7,
+      "ties": 0,
+      "pointsFor": 1318.9,
+      "seed": 9
     },
     {
       "id": 13,
       "name": "The Brigade",
       "wins": 5,
-      "losses": 5,
+      "losses": 7,
       "ties": 0,
-      "pointsFor": 1017.48,
-      "seed": 8
-    },
-    {
-      "id": 14,
-      "name": "Maybe this year",
-      "wins": 4,
-      "losses": 6,
-      "ties": 0,
-      "pointsFor": 977.44,
-      "seed": 9
+      "pointsFor": 1126.28,
+      "seed": 10
     },
     {
       "id": 8,
       "name": "Team Earwig",
       "wins": 4,
-      "losses": 6,
+      "losses": 8,
       "ties": 0,
-      "pointsFor": 857.08,
-      "seed": 10
-    },
-    {
-      "id": 17,
-      "name": "King Tet",
-      "wins": 3,
-      "losses": 7,
-      "ties": 0,
-      "pointsFor": 1057.32,
+      "pointsFor": 1002.76,
       "seed": 11
     },
     {
       "id": 3,
       "name": "H's Im New HereTeam",
       "wins": 3,
-      "losses": 7,
+      "losses": 9,
       "ties": 0,
-      "pointsFor": 846.02,
+      "pointsFor": 928.42,
       "seed": 12
     },
     {
       "id": 19,
       "name": "M's llama drama",
-      "wins": 1,
-      "losses": 9,
+      "wins": 2,
+      "losses": 10,
       "ties": 0,
-      "pointsFor": 830.72,
+      "pointsFor": 994.64,
       "seed": 13
     },
     {
       "id": 2,
       "name": "S's Smart Team",
-      "wins": 1,
-      "losses": 9,
+      "wins": 2,
+      "losses": 10,
       "ties": 0,
-      "pointsFor": 565.12,
+      "pointsFor": 697.62,
       "seed": 14
     }
   ],
@@ -700,113 +700,113 @@
       "week": 11,
       "homeTeamId": 1,
       "awayTeamId": 9,
-      "homePoints": 0,
-      "awayPoints": 0,
-      "final": false
+      "homePoints": 116,
+      "awayPoints": 117.76,
+      "final": true
     },
     {
       "week": 11,
       "homeTeamId": 2,
       "awayTeamId": 13,
-      "homePoints": 0,
-      "awayPoints": 0,
-      "final": false
+      "homePoints": 71.7,
+      "awayPoints": 17.8,
+      "final": true
     },
     {
       "week": 11,
       "homeTeamId": 3,
       "awayTeamId": 14,
-      "homePoints": 0,
-      "awayPoints": 0,
-      "final": false
+      "homePoints": 52.46,
+      "awayPoints": 92.12,
+      "final": true
     },
     {
       "week": 11,
       "homeTeamId": 10,
       "awayTeamId": 7,
-      "homePoints": 0,
-      "awayPoints": 0,
-      "final": false
+      "homePoints": 121.74,
+      "awayPoints": 123.94,
+      "final": true
     },
     {
       "week": 11,
       "homeTeamId": 17,
       "awayTeamId": 8,
-      "homePoints": 0,
-      "awayPoints": 0,
-      "final": false
+      "homePoints": 130.96,
+      "awayPoints": 56.38,
+      "final": true
     },
     {
       "week": 11,
       "homeTeamId": 18,
       "awayTeamId": 15,
-      "homePoints": 0,
-      "awayPoints": 0,
-      "final": false
+      "homePoints": 76.18,
+      "awayPoints": 104.46,
+      "final": true
     },
     {
       "week": 11,
       "homeTeamId": 19,
       "awayTeamId": 11,
-      "homePoints": 0,
-      "awayPoints": 0,
-      "final": false
+      "homePoints": 82.72,
+      "awayPoints": 121.36,
+      "final": true
     },
     {
       "week": 12,
       "homeTeamId": 7,
       "awayTeamId": 1,
-      "homePoints": 0,
-      "awayPoints": 0,
-      "final": false
+      "homePoints": 119.92,
+      "awayPoints": 169.64,
+      "final": true
     },
     {
       "week": 12,
       "homeTeamId": 8,
       "awayTeamId": 18,
-      "homePoints": 0,
-      "awayPoints": 0,
-      "final": false
+      "homePoints": 89.3,
+      "awayPoints": 99.94,
+      "final": true
     },
     {
       "week": 12,
       "homeTeamId": 11,
       "awayTeamId": 17,
-      "homePoints": 0,
-      "awayPoints": 0,
-      "final": false
+      "homePoints": 102.06,
+      "awayPoints": 130.62,
+      "final": true
     },
     {
       "week": 12,
       "homeTeamId": 13,
       "awayTeamId": 10,
-      "homePoints": 0,
-      "awayPoints": 0,
-      "final": false
+      "homePoints": 91,
+      "awayPoints": 157.32,
+      "final": true
     },
     {
       "week": 12,
       "homeTeamId": 14,
       "awayTeamId": 9,
-      "homePoints": 0,
-      "awayPoints": 0,
-      "final": false
+      "homePoints": 132.42,
+      "awayPoints": 130.8,
+      "final": true
     },
     {
       "week": 12,
       "homeTeamId": 15,
       "awayTeamId": 3,
-      "homePoints": 0,
-      "awayPoints": 0,
-      "final": false
+      "homePoints": 130.24,
+      "awayPoints": 29.94,
+      "final": true
     },
     {
       "week": 12,
       "homeTeamId": 19,
       "awayTeamId": 2,
-      "homePoints": 0,
-      "awayPoints": 0,
-      "final": false
+      "homePoints": 81.2,
+      "awayPoints": 60.8,
+      "final": true
     },
     {
       "week": 13,
