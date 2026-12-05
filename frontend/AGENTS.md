@@ -1,13 +1,13 @@
 # Frontend agent entry point
 
-Read the root [AGENTS.md](../AGENTS.md) and [WARP.md](WARP.md) before non-trivial frontend work. WARP remains the detailed architecture index for existing tools and links.
+Read the root [AGENTS.md](../AGENTS.md) and [GUIDE.md](GUIDE.md) before non-trivial frontend work. The guide remains the detailed architecture index for existing tools and links.
 
 ## Find the right boundary
 
 - Route orchestration lives in [src/pages](src/pages/MatchupsPage.tsx); shared navigation and routes live in [App.tsx](src/App.tsx).
 - API response types and fetch functions live in [Sleeper](src/api/sleeper.ts) and [ESPN](src/api/espn.ts). Keep transforms and pure calculations outside React components.
 - Official playoff resolution lives in [sleeperBracket](src/sleeperBracket/resolveBracket.ts); the separate [bracket engine](src/bracket/state.ts) belongs to Grundle Bowl Beta.
-- Public draft/keeper history and restricted Draft Intel have different build and runtime boundaries. Read WARP's relevant data flow before touching either.
+- Public draft/keeper history and restricted Draft Intel have different build and runtime boundaries. Read the guide's relevant data flow before touching either.
 
 ## Verify the changed behavior
 

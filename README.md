@@ -108,7 +108,7 @@ Legacy `/playoffs/live` and `/playoffs/if-today` links redirect to the correspon
 
 - [`AGENTS.md`](AGENTS.md): repository conventions and agent entry points
 - [`docs/agent-workflow.md`](docs/agent-workflow.md): setup diagnostics, verification commands, and task map
-- [`frontend/WARP.md`](frontend/WARP.md): frontend architecture, patterns, and commands
+- [`frontend/GUIDE.md`](frontend/GUIDE.md): frontend architecture, patterns, and commands
 - [`docs/architecture.md`](docs/architecture.md): system boundaries and data flows
 - [`docs/data-model.md`](docs/data-model.md): current TypeScript domain models
 - [`docs/deployment.md`](docs/deployment.md): Vercel and release operations

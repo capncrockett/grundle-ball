@@ -18,7 +18,7 @@ See [the development workflow](docs/agent-workflow.md) for command behavior, fix
 
 | Concern                                                 | Location                                                                                     |
 | ------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Frontend agent index (architecture, commands, patterns) | `frontend/WARP.md`                                                                           |
+| Frontend agent index (architecture, commands, patterns) | `frontend/GUIDE.md`                                                                          |
 | Repo-level agent conventions + skills index             | `AGENTS.md` (this file)                                                                      |
 | Domain glossary (ubiquitous language)                   | `CONTEXT.md` (created when terminology work starts)                                          |
 | Architecture Decision Records                           | `docs/adr/` (created lazily)                                                                 |
@@ -70,7 +70,7 @@ These skills are based on [mattpocock/skills](https://github.com/mattpocock/skil
 
 ## Working conventions
 
-1. Read `frontend/WARP.md` before non-trivial frontend changes.
+1. Read `frontend/GUIDE.md` before non-trivial frontend changes.
 2. Prefer DaisyUI components/layout primitives over custom UI chrome.
 3. Constitution content edits go through `frontend/src/content/constitution.md` (PR-reviewed).
 4. When terminology is being decided or renamed, use **grill-with-docs** / **domain-modeling** and update `CONTEXT.md` as terms resolve.
