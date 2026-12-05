@@ -116,7 +116,9 @@ export function StandingsPage() {
     [teams, remainingGames, completedScores, regularSeasonWeeks],
   );
   const gamesRemain = teams.some((team) => gamesPlayed(team) < regularSeasonWeeks);
-  // Constitution section 11: seeds 1-2 get byes, 3-6 play Round 1, 7-12 enter the Toilet Bowl.
+  // Constitution section 11: seeds 1-2 get byes, 3-6 play Round 1, 7-12 enter the
+  // Toilet Bowl. Seed 6 has its own segment: it goes to the most points for among
+  // the teams left after seeds 1-5, whatever their record.
   const outlookSegments = useMemo(
     () =>
       playoffOutlookSegments({
@@ -124,6 +126,7 @@ export function StandingsPage() {
         playoffTeams: GRUNDLE_PLAYOFF_TEAMS,
         byeSeeds: GRUNDLE_BYE_SEEDS,
         outLabel: 'Toilet Bowl',
+        lastSeed: { label: '6th Seed', detail: 'most PF of the rest' },
       }),
     [teams.length],
   );

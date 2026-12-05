@@ -106,8 +106,8 @@ describe('SisterLeaguePage', () => {
     const key = within(screen.getByRole('list', { name: 'Outlook key' }));
     expect(key.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       'Outlook',
-      'Bye seeds 1',
-      'Playoffs seeds 2',
+      'Bye seed 1',
+      'Playoffs seed 2',
       'Consolation seeds 3-4',
     ]);
 
@@ -130,7 +130,7 @@ describe('SisterLeaguePage', () => {
     expect(
       screen.getByText(/splits 2,000 simulated finishes to the regular season/),
     ).toHaveTextContent(
-      'by where each team lands: Bye (seeds 1), Playoffs (seeds 2), or Consolation (seeds 3-4).',
+      'by where each team lands: Bye (seed 1), Playoffs (seed 2), or Consolation (seeds 3-4).',
     );
   });
 

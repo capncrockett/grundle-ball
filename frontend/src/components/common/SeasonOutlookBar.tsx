@@ -6,23 +6,9 @@
 
 import { Fragment, useState } from 'react';
 import { formatOdds, type TeamOutlook } from '../../utils/seasonSimulation';
-import {
-  formatSeedBand,
-  seedBandOdds,
-  seedBandSettled,
-  type SeedBand,
-} from '../../utils/seedBands';
+import { seedBandOdds, seedBandSettled } from '../../utils/seedBands';
 import type { SeedBounds } from '../../utils/seedRanges';
-
-export type OutlookSegment = {
-  key: string;
-  label: string;
-  band: SeedBand;
-  color: string;
-};
-
-/** A figure shown with the exact numbers but not drawn, such as overall playoff odds. */
-export type OutlookTotal = { label: string; band: SeedBand };
+import { segmentDetail, type OutlookSegment, type OutlookTotal } from './outlookSegments';
 
 const SEGMENT_TEXT_COLOR = '#14171c';
 /** Segments narrower than this share are drawn without a number inside. */
@@ -50,8 +36,7 @@ export function OutlookKey({ segments }: { segments: readonly OutlookSegment[] }
       {segments.map((segment) => (
         <li key={segment.key} className="inline-flex items-center gap-1.5">
           <OutlookSwatch color={segment.color} />
-          {segment.label}{' '}
-          <span className="text-base-content/50">seeds {formatSeedBand(segment.band)}</span>
+          {segment.label} <span className="text-base-content/50">{segmentDetail(segment)}</span>
         </li>
       ))}
     </ul>
@@ -66,8 +51,7 @@ export function OutlookSegmentList({ segments }: { segments: readonly OutlookSeg
         <Fragment key={segment.key}>
           {index > 0 &&
             (index < segments.length - 1 ? ', ' : segments.length > 2 ? ', or ' : ' or ')}
-          <span className="font-semibold">{segment.label}</span> (seeds{' '}
-          {formatSeedBand(segment.band)})
+          <span className="font-semibold">{segment.label}</span> ({segmentDetail(segment)})
         </Fragment>
       ))}
     </>
@@ -125,7 +109,7 @@ export function SeasonOutlookBar({
                 backgroundColor: segment.color,
                 color: SEGMENT_TEXT_COLOR,
               }}
-              title={`${segment.label} (seeds ${formatSeedBand(segment.band)}): ${segment.text}`}
+              title={`${segment.label} (${segmentDetail(segment)}): ${segment.text}`}
             >
               {segment.share >= LABEL_MIN_SHARE ? segment.text : null}
             </span>

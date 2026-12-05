@@ -1,11 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { TeamOutlook } from '../../utils/seasonSimulation';
-import {
-  OutlookKey,
-  SeasonOutlookBar,
-  type OutlookSegment,
-  type OutlookTotal,
-} from './SeasonOutlookBar';
+import type { OutlookSegment, OutlookTotal } from './outlookSegments';
+import { OutlookKey, SeasonOutlookBar } from './SeasonOutlookBar';
 
 // An 8-team league: two byes, six playoff teams, two in consolation.
 const SEGMENTS: OutlookSegment[] = [
@@ -133,6 +129,32 @@ describe('OutlookKey', () => {
       'Bye seeds 1-2',
       'Playoffs seeds 3-6',
       'Consolation seeds 7-8',
+    ]);
+  });
+
+  it('says "seed" for a one-seed band and prefers a segment detail when given', () => {
+    render(
+      <OutlookKey
+        segments={[
+          { key: 'bye', label: 'Bye', band: { first: 1, last: 1 }, color: '#338ced' },
+          {
+            key: 'last-seed',
+            label: '6th Seed',
+            detail: 'most PF of the rest',
+            band: { first: 6, last: 6 },
+            color: '#f5b48f',
+          },
+        ]}
+      />,
+    );
+
+    const items = within(screen.getByRole('list', { name: 'Outlook key' })).getAllByRole(
+      'listitem',
+    );
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Outlook',
+      'Bye seed 1',
+      '6th Seed most PF of the rest',
     ]);
   });
 });

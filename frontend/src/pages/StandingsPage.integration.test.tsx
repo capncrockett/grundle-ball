@@ -409,25 +409,35 @@ describe('StandingsPage', () => {
       expect(key.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
         'Outlook',
         'Bye seeds 1-2',
-        'Playoffs seeds 3-6',
+        'Playoffs seeds 3-5',
+        '6th Seed most PF of the rest',
         'Toilet Bowl seeds 7-12',
       ]);
       expect(
         await screen.findByText(/simulated finishes to the regular season/i),
       ).toHaveTextContent(
-        'by where each team lands: Bye (seeds 1-2), Playoffs (seeds 3-6), or Toilet Bowl (seeds 7-12).',
+        'by where each team lands: Bye (seeds 1-2), Playoffs (seeds 3-5), 6th Seed (most PF of the rest), or Toilet Bowl (seeds 7-12).',
       );
       expect(matchupsSpy).toHaveBeenCalledWith(LEAGUE_ID, 1);
       expect(matchupsSpy).toHaveBeenCalledWith(LEAGUE_ID, 13);
 
       // Clinched a playoff spot (B-W 3-5) but can no longer reach a bye seed.
       expect(await outlookLabel('5 Fingers 2 Ur Face')).toBe(
-        '5 Fingers 2 Ur Face outlook: Bye 0%, Playoffs 100%, Toilet Bowl 0%. Top 6 100%.',
+        '5 Fingers 2 Ur Face outlook: Bye 0%, Playoffs 100%, 6th Seed 0%, Toilet Bowl 0%. Top 6 100%.',
       );
 
       // Clinched its division, one of the two bye seeds in this fixture.
       expect(await outlookLabel("Big Ol' TDs")).toBe(
-        "Big Ol' TDs outlook: Bye 100%, Playoffs 0%, Toilet Bowl 0%. Top 6 100%.",
+        "Big Ol' TDs outlook: Bye 100%, Playoffs 0%, 6th Seed 0%, Toilet Bowl 0%. Top 6 100%.",
+      );
+
+      // The race for the 6th seed: whichever of these two misses seeds 4-5 by
+      // record still gets in on points for, so each is all but in either way.
+      expect(await outlookLabel('Kitchen Chubbards')).toBe(
+        'Kitchen Chubbards outlook: Bye 0%, Playoffs 76%, 6th Seed 24%, Toilet Bowl <1%. Top 6 >99%.',
+      );
+      expect(await outlookLabel("There Goes Nabers' Hood")).toBe(
+        "There Goes Nabers' Hood outlook: Bye 0%, Playoffs 24%, 6th Seed 76%, Toilet Bowl <1%. Top 6 >99%.",
       );
 
       expect(await outlookLabel('Team Twelve')).toMatch(/Top 6 (<1%|\d+%)\.$/);
