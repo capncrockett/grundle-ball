@@ -7,7 +7,8 @@
 // and follows the box's horizontal scroll. The real header stays in the
 // table for screen readers and tests; the copy is aria-hidden and shows only
 // once the real one has scrolled under the sticky site header, just below
-// which it pins (--site-header-height).
+// which it pins (--site-header-height). While it shows, it publishes its
+// height as --pinned-table-header-height, so keyboard focus is kept clear of it.
 //
 // Render it just before the scrolling box, with both inside one wrapper: the
 // wrapper bounds how far the copy travels.
@@ -96,6 +97,17 @@ export function StickyTableHeader({
       scroller.removeEventListener('scroll', followScroll);
     };
   }, [tableRef, scrollRef, columnKeys]);
+
+  // While the copy shows, focus moves and anchor jumps clear it too (see index.css).
+  useEffect(() => {
+    const copy = copyRef.current;
+    if (!layout.shown || !copy) return;
+    const root = document.documentElement;
+    root.style.setProperty('--pinned-table-header-height', `${copy.offsetHeight.toString()}px`);
+    return () => {
+      root.style.removeProperty('--pinned-table-header-height');
+    };
+  }, [layout]);
 
   return (
     // Zero height, so it takes no room; the copy hangs over the table's top rows.

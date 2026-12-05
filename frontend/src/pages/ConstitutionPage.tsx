@@ -104,8 +104,8 @@ function SectionView({ section }: { section: ConstitutionSection }) {
   const HeadingTag = section.level === 2 ? 'h2' : 'h3';
   const headingClass =
     section.level === 2
-      ? 'text-xl sm:text-2xl font-bold tracking-tight scroll-mt-[calc(var(--site-header-height)+1rem)]'
-      : 'text-lg sm:text-xl font-semibold tracking-tight scroll-mt-[calc(var(--site-header-height)+1rem)]';
+      ? 'text-xl sm:text-2xl font-bold tracking-tight scroll-mt-4'
+      : 'text-lg sm:text-xl font-semibold tracking-tight scroll-mt-4';
 
   return (
     <section aria-labelledby={section.id} className="space-y-4">

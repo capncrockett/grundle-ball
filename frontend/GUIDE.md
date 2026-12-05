@@ -339,7 +339,9 @@ Do not encode the Beta bracket's custom destinations into this path.
 - Use hard positioning only when the bracket connector/anchor geometry genuinely requires it.
 - The current selectable themes are Cupcake, Retro, Dim, and Dracula; `ThemeSelector.tsx` owns persistence.
 - The main mobile/desktop switch is Tailwind's `md:` breakpoint (768px).
-- The site header (`App.tsx`) is sticky and publishes its height as `--site-header-height`. Anything else pinned to the top of the page (the Standings header copy, the draftboard header, the constitution contents) uses `top-(--site-header-height)` or a `calc()` on it, and anchor targets use `scroll-mt-[calc(var(--site-header-height)+1rem)]`, so nothing slides under the header.
+- The site header (`App.tsx`) is sticky and publishes its height as `--site-header-height`. Anything else pinned to the top of the page (the Standings header copy, the draftboard header, the constitution contents) uses `top-(--site-header-height)` or a `calc()` on it, so nothing slides under the header.
+- `html` has `scroll-padding-top` of the header height plus `--pinned-table-header-height`, which `StickyTableHeader` sets while its copy shows. Keyboard focus and anchor jumps therefore land clear of both. Anchor targets add only their own gap, such as `scroll-mt-4`, and never the header height again.
+- Because the header's links can be clicked from deep in a page, `App.tsx` scrolls to the top on each forward navigation. It skips Back/Forward (left to the browser) and links with a `#hash`. `tests/e2e/pinned-header.spec.ts` covers the scroll reset, anchors and focus.
 
 ## Testing
 

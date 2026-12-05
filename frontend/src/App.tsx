@@ -1,5 +1,13 @@
-import { lazy, Suspense, useEffect, useRef, type RefObject } from 'react';
-import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import {
+  Link,
+  Navigate,
+  NavigationType,
+  Route,
+  Routes,
+  useLocation,
+  useNavigationType,
+} from 'react-router-dom';
 import { SpeedInsights } from '@vercel/speed-insights/react';
 import { GrundleBowlBetaLanding, GrundleBowlBetaLayout } from './components/GrundleBowlBetaLayout';
 import { ThemeSelector } from './components/ThemeSelector';
@@ -45,6 +53,22 @@ function useSiteHeaderHeight(headerRef: RefObject<HTMLElement | null>): void {
   }, [headerRef]);
 }
 
+/**
+ * Opens each new page at the top. The site header stays pinned, so its links
+ * can be clicked from deep in a page, and the next page would otherwise open
+ * at that depth. Back and forward keep the browser's own scroll restoration,
+ * and a link to an anchor lands on the anchor.
+ */
+function useScrollToTopOnNavigate(): void {
+  const { pathname, hash } = useLocation();
+  const navigationType = useNavigationType();
+  // Before paint, so the new page never shows at the old depth.
+  useLayoutEffect(() => {
+    if (navigationType === NavigationType.Pop || hash) return;
+    window.scrollTo(0, 0);
+  }, [pathname, hash, navigationType]);
+}
+
 type NavLinkProps = {
   to: string;
   label: string;
@@ -85,6 +109,7 @@ const repoUrl = 'https://github.com/capncrockett/grundle-ball';
 export default function App() {
   const headerRef = useRef<HTMLElement>(null);
   useSiteHeaderHeight(headerRef);
+  useScrollToTopOnNavigate();
 
   return (
     <div className="min-h-screen flex flex-col bg-base-200 text-base-content">

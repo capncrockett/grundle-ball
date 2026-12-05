@@ -10,6 +10,13 @@
   --site-header-height: 4rem;
 }
 
+/* Focus moves and anchor jumps keep clear of everything pinned to the top:
+   the site header, plus a pinned table header copy while one shows
+   (StickyTableHeader sets its height). */
+html {
+  scroll-padding-top: calc(var(--site-header-height) + var(--pinned-table-header-height, 0px));
+}
+
 body {
   min-height: 100vh;
 }
