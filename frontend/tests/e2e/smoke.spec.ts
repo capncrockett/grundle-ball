@@ -17,6 +17,7 @@ const routes = [
   { path: '/constitution', heading: /grundle league constitution/i },
   { path: '/beta/grundle-bowl/live', heading: /live playoffs/i },
   { path: '/beta/grundle-bowl/if-today', heading: /if the season ended today/i },
+  { path: '/beta/grundle-bowl/standings', heading: /grundle bowl standings/i },
 ];
 
 test.describe('Happy path smoke', () => {
@@ -63,9 +64,12 @@ test.describe('Happy path smoke', () => {
     await expect(page).toHaveURL(/\/constitution/);
     await expect(page.getByRole('heading', { name: /grundle league constitution/i })).toBeVisible();
 
+    // The Beta opens on If Today until the regular season is final, then on Live.
     await page.getByRole('link', { name: /grundle bowl/i }).click();
-    await expect(page).toHaveURL(/\/beta\/grundle-bowl\/live/);
-    await expect(page.getByRole('heading', { name: /live playoffs/i })).toBeVisible();
+    await expect(page).toHaveURL(/\/beta\/grundle-bowl\/(if-today|live)$/);
+    await expect(
+      page.getByRole('heading', { name: /if the season ended today|live playoffs/i }),
+    ).toBeVisible();
   });
 
   test('shows compact nav on mobile', async ({ page }, testInfo) => {

@@ -5,6 +5,16 @@
   color-scheme: light dark;
   --draft-position-neutral: oklch(82% 0.025 250);
   --draft-position-ink: oklch(23% 0.045 255);
+  /* The sticky site header's height; App measures it. Anything else pinned
+     to the top of the page sits below it. 4rem is the DaisyUI navbar minimum. */
+  --site-header-height: 4rem;
+}
+
+/* Focus moves and anchor jumps keep clear of everything pinned to the top:
+   the site header, plus a pinned table header copy while one shows
+   (StickyTableHeader sets its height). */
+html {
+  scroll-padding-top: calc(var(--site-header-height) + var(--pinned-table-header-height, 0px));
 }
 
 body {

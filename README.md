@@ -2,7 +2,7 @@
 
 Grundle Ball is the Grundle League dashboard: standings and playoff-race insights, weekly matchups, the official Sleeper playoff bracket, and the league constitution in one React app.
 
-The official `/playoffs` page renders Sleeper's `winners_bracket` and `losers_bracket` without applying house routing. The custom Champ Bowl / Keeper Bowl / Toilet Bowl proposal is preserved separately as the clearly labeled **Grundle Bowl Beta** at `/beta/grundle-bowl`; it is not the league's active playoff format.
+The official `/playoffs` page renders Sleeper's `winners_bracket` and `losers_bracket` without applying house routing, once Sleeper has recorded the final regular-season week; until then it opens on its If Today preview. The custom Champ Bowl / Keeper Bowl / Toilet Bowl proposal is preserved separately as the clearly labeled **Grundle Bowl Beta** at `/beta/grundle-bowl`; it is not the league's active playoff format.
 
 ## Features
 
@@ -12,7 +12,7 @@ The official `/playoffs` page renders Sleeper's `winners_bracket` and `losers_br
 - Canonical Sleeper draftboards from 2019 onward with Team-specific keeper history.
 - Restricted Draft Intel on localhost and protected staging, with historical Team patterns, Keeper-Adjusted ADP from a timestamped UDK baseline, a live draft tracker, selected Sleeper mock observations, and tiered IDP timing.
 - In-repo Grundle League constitution with a table of contents and downloadable review-draft PDF.
-- Grundle Bowl Beta with Live and If-Today views of the rejected custom bracket proposal.
+- Grundle Bowl Beta with Standings, If Today, and Live views of the custom bracket proposal.
 - Responsive DaisyUI interface, selectable themes, and a compact deployment footer linking to the public repository.
 
 ## Tech stack
@@ -64,17 +64,19 @@ Production is hosted at <https://grundle-ball.vercel.app>. A live root check ret
 
 ## Routes
 
-| Route                         | Purpose                                                                                          |
-| ----------------------------- | ------------------------------------------------------------------------------------------------ |
-| `/standings`                  | Default landing page; standings, playoff/bye odds, division summaries, and playoff-race insights |
-| `/playoffs`                   | Official Sleeper winners and consolation brackets                                                |
-| `/matchups`                   | Week-selectable matchups and starter completion counts                                           |
-| `/history`                    | Historical draftboards and Team-specific keeper designations                                     |
-| `/local/draft-intel`          | Restricted local/staging draft patterns, ADP, mock, and IDP planning tools                       |
-| `/constitution`               | Current in-repo constitution and review-draft PDF link                                           |
-| `/sister-league`              | Unlisted Sister League (separate ESPN league) odds, bubble watch, and scoring                    |
-| `/beta/grundle-bowl/live`     | Beta custom bracket populated from playoff results                                               |
-| `/beta/grundle-bowl/if-today` | Beta custom bracket seeded from current standings                                                |
+| Route                          | Purpose                                                                                      |
+| ------------------------------ | -------------------------------------------------------------------------------------------- |
+| `/standings`                   | Default landing page; standings, Outlook bars, division summaries, and playoff-race insights |
+| `/playoffs`                    | Official Sleeper brackets once the regular season is final; If Today preview before then     |
+| `/matchups`                    | Week-selectable matchups and starter completion counts                                       |
+| `/history`                     | Historical draftboards and Team-specific keeper designations                                 |
+| `/local/draft-intel`           | Restricted local/staging draft patterns, ADP, mock, and IDP planning tools                   |
+| `/constitution`                | Current in-repo constitution and review-draft PDF link                                       |
+| `/sister-league`               | Unlisted Sister League (separate ESPN league) outlook, bubble watch, and scoring             |
+| `/beta/grundle-bowl`           | Opens the Beta's If Today view until the regular season is final, then Live                  |
+| `/beta/grundle-bowl/standings` | Standings under the proposal, with Outlook bars by starting spot                             |
+| `/beta/grundle-bowl/live`      | Beta custom bracket populated from playoff results once the regular season is final          |
+| `/beta/grundle-bowl/if-today`  | Beta custom bracket seeded from current standings                                            |
 
 Legacy `/playoffs/live` and `/playoffs/if-today` links redirect to the corresponding Beta routes.
 
@@ -96,7 +98,7 @@ Legacy `/playoffs/live` and `/playoffs/if-today` links redirect to the correspon
   npm run fetch:drafts -w frontend
   ```
 
-- `frontend/src/data/sisterLeagueSnapshot.json` backs the unlisted `/sister-league` page for the Sister League, a separate, private ESPN league (not the Grundle League). It keeps only team names, records, points, seeds, and the regular-season schedule with weekly scores; the page simulates the remaining schedule in the browser for playoff/bye odds and Bubble Watch / Bye Chase narratives. Refresh it locally with the `espn_s2` and `SWID` cookies of an account in that league, set as `ESPN_S2` and `ESPN_SWID` in the root `.env` (gitignored; cookies are sent only to ESPN and never included in the snapshot):
+- `frontend/src/data/sisterLeagueSnapshot.json` backs the unlisted `/sister-league` page for the Sister League, a separate, private ESPN league (not the Grundle League). It keeps only team names, records, points, seeds, and the regular-season schedule with weekly scores; the page simulates the remaining schedule in the browser for each team's Outlook bar (Bye, Playoffs, and Consolation shares) and Bubble Watch / Bye Chase narratives. Refresh it locally with the `espn_s2` and `SWID` cookies of an account in that league, set as `ESPN_S2` and `ESPN_SWID` in the root `.env` (gitignored; cookies are sent only to ESPN and never included in the snapshot):
 
   ```bash
   npm run sister:update
@@ -108,7 +110,7 @@ Legacy `/playoffs/live` and `/playoffs/if-today` links redirect to the correspon
 
 - [`AGENTS.md`](AGENTS.md): repository conventions and agent entry points
 - [`docs/agent-workflow.md`](docs/agent-workflow.md): setup diagnostics, verification commands, and task map
-- [`frontend/WARP.md`](frontend/WARP.md): frontend architecture, patterns, and commands
+- [`frontend/GUIDE.md`](frontend/GUIDE.md): frontend architecture, patterns, and commands
 - [`docs/architecture.md`](docs/architecture.md): system boundaries and data flows
 - [`docs/data-model.md`](docs/data-model.md): current TypeScript domain models
 - [`docs/deployment.md`](docs/deployment.md): Vercel and release operations

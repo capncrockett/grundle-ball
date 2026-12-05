@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { SisterLeagueSnapshot } from '../sisterLeague/sisterLeague';
 import { SisterLeaguePage } from './SisterLeaguePage';
 
@@ -98,9 +98,47 @@ describe('SisterLeaguePage', () => {
     expect(within(bubble).getAllByText(/Most likely finish/).length).toBeGreaterThan(0);
     expect(within(bubble).getAllByLabelText(/Odds by remaining record/).length).toBeGreaterThan(0);
     expect(within(bubble).getAllByText(/root for/i).length).toBeGreaterThan(0);
+  });
 
-    expect(screen.getByRole('columnheader', { name: 'Playoffs' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Bye' })).toBeInTheDocument();
+  it("shows each team's outlook as one bar split into bye, playoffs, and consolation", () => {
+    render(<SisterLeaguePage snapshot={bubbleSnapshot} simulationRuns={2000} />);
+
+    const key = within(screen.getByRole('list', { name: 'Outlook key' }));
+    expect(key.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Outlook',
+      'Bye seed 1',
+      'Playoffs seed 2',
+      'Consolation seeds 3-4',
+    ]);
+
+    const standings = within(screen.getByRole('table', { name: 'Standings' }));
+    expect(standings.getByRole('columnheader', { name: 'Outlook' })).toBeInTheDocument();
+    expect(standings.queryByRole('columnheader', { name: 'Playoffs' })).not.toBeInTheDocument();
+    expect(standings.queryByRole('columnheader', { name: 'Bye' })).not.toBeInTheDocument();
+    expect(standings.getAllByRole('button', { name: /outlook:/ })).toHaveLength(4);
+
+    // Delta (B-W 1-4) can still win a four-way tie for seed 1, so no share
+    // rounds to a certainty even though it almost never escapes consolation.
+    const delta = standings.getByRole('button', {
+      name: 'Delta outlook: Bye <1%, Playoffs <1%, Consolation >99%. Top 2 <1%.',
+    });
+    expect(standings.queryByText('Top 2 <1%')).not.toBeInTheDocument();
+    fireEvent.click(delta);
+    expect(delta).toHaveAttribute('aria-expanded', 'true');
+    expect(standings.getByText('Top 2 <1%')).toBeVisible();
+
+    expect(
+      screen.getByText(/splits 2,000 simulated finishes to the regular season/),
+    ).toHaveTextContent(
+      'by where each team lands: Bye (seed 1), Playoffs (seed 2), or Consolation (seeds 3-4).',
+    );
+  });
+
+  it('drops the Outlook column once the regular season is over', () => {
+    render(<SisterLeaguePage snapshot={{ ...snapshot, regularSeasonWeeks: 12 }} />);
+
+    expect(screen.queryByRole('columnheader', { name: 'Outlook' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Outlook key' })).not.toBeInTheDocument();
   });
 
   it('keeps standings and scoring but withholds odds and races for an incomplete schedule', () => {
@@ -113,9 +151,9 @@ describe('SisterLeaguePage', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/remaining schedule is incomplete/i);
     const standings = within(screen.getByRole('table', { name: 'Standings' }));
     const bravo = within(standings.getByRole('row', { name: /Bravo/ })).getAllByRole('cell');
-    expect(bravo[2]).toHaveTextContent('1-1');
-    expect(bravo[4]).toHaveTextContent('-');
-    expect(bravo[5]).toHaveTextContent('-');
+    expect(bravo[2]).toHaveTextContent(/^-$/);
+    expect(bravo[3]).toHaveTextContent('1-1');
+    expect(standings.queryAllByRole('button', { name: /outlook:/ })).toHaveLength(0);
     expect(screen.queryByRole('region', { name: 'Bubble Watch' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Bye Chase' })).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Season scoring' })).toBeInTheDocument();

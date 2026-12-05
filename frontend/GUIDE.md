@@ -123,8 +123,9 @@ frontend/
 - `/history` shows canonical annual draftboards and Team-specific keeper history.
 - `/local/draft-intel` provides completed-draft patterns, Keeper-Adjusted ADP, mock observations, and an IDP plan. Vite includes it for local development and approved staging builds; runtime access requires localhost or the exact protected staging hostname.
 - `/constitution` renders the current Markdown constitution and links the hosted review-draft PDF.
-- `/beta/grundle-bowl` redirects to `/beta/grundle-bowl/live`.
-- `/beta/grundle-bowl/live` applies real playoff outcomes to the custom Beta bracket.
+- `/beta/grundle-bowl` opens `/beta/grundle-bowl/if-today` until Sleeper has recorded the final regular-season week, then `/beta/grundle-bowl/live`, matching the Playoffs page's default.
+- `/beta/grundle-bowl/standings` is the Standings page (`StandingsPage` with a `StandingsView`) under the proposal: what each seed plays for, Outlook bars split by where each seed would start (`bracket/outlook.ts`), and a glossary where `x` marks a Champ Bowl spot.
+- `/beta/grundle-bowl/live` applies real playoff outcomes to the custom Beta bracket once the regular season is final, and shows the shared not-live notice before then.
 - `/beta/grundle-bowl/if-today` seeds the custom Beta bracket from current standings.
 - Legacy `/playoffs/live` and `/playoffs/if-today` links redirect to the corresponding Beta routes.
 
@@ -140,7 +141,8 @@ The shared top navigation has six public items: Standings, Playoffs, Matchups, H
 4. Once completed records exist, `computeSeeds()` applies the league-specific six-team playoff seeding rules.
 5. Standings and playoff-race helpers derive displayed insights.
    Best/worst seed ranges and their clinch badges initially use conservative schedule-free bounds while Sleeper's pairings for the remaining regular-season weeks load separately. Then `utils/grundleSeedRanges.ts` hands the pairings to `utils/seedRanges.ts`, which searches every win/loss outcome of those games under the same seeding rules (ties ignored, points-for unknown). If the pairings fail to load or do not cover every remaining game, the conservative bounds remain. Optional schedule requests never delay the standings or bracket views.
-   Playoffs and Bye odds also load each completed week's Sleeper scores. `utils/grundleOdds.ts` plays out the remaining pairings 10,000 times with the Sister League's model in `utils/seasonSimulation.ts` (each team scores around its own shrunk average with its own spread) and seeds every simulated finish under the `computeSeeds()` rules, including the points-for seed. Odds are withheld, shown as `-`, unless every team has a score for each game played and the pairings cover every remaining game. 100% and 0% appear only when the best/worst range has settled the cut.
+   The Outlook column also loads each completed week's Sleeper scores. `utils/grundleOdds.ts` plays out the remaining pairings 10,000 times with the Sister League's model in `utils/seasonSimulation.ts` (each team scores around its own shrunk average with its own spread) and seeds every simulated finish under the `computeSeeds()` rules, including the points-for seed. Odds are withheld, shown as `-`, unless every team has a score for each game played and the pairings cover every remaining game. Each team's `SeasonOutlookBar` (`components/common/`) splits its simulated finishes into Bye (seeds 1-2), Playoffs (3-5), 6th Seed (the points-for seed, in a lighter orange), and Toilet Bowl (7-12), sized by share; tapping it shows the exact numbers and the overall Top 6 odds. The Sister League page uses the same bar with a Consolation segment. 100% and 0% appear only when the best/worst range has settled that segment.
+   The table scrolls sideways only, at full height. `components/common/StickyTableHeader.tsx` pins a copy of its header row to the top of the window once the real one scrolls off: a header inside a sideways-scrolling box cannot stick to the page with CSS alone, so the aria-hidden copy sits outside the box, takes the real header's measured column widths, and follows its horizontal scroll. One column list renders both.
 6. The checked-in `src/data/matchupHistoryStore.json` supplies latest stored margins used by best/worst and stat-correction insight logic only when its league and season match the active Sleeper league.
 
 Standings does not query SQLite or a runtime backend. The checked-in rows are explicitly scoped to the 2025 league, so the 2026 page receives no history-derived stat-correction signal until a matching 2026 snapshot exists.
@@ -159,12 +161,13 @@ Projected totals and win probability are not currently part of `LiveMatchData`. 
 
 ### Official playoffs
 
-1. Fetch users, rosters, `winners_bracket`, and `losers_bracket` from Sleeper.
+1. Fetch the league, users, rosters, `winners_bracket`, and `losers_bracket` from Sleeper.
+   The page opens on If Today until every roster's record reflects the final regular-season week (`regularSeasonFinal()` in `utils/grundleSeedRanges.ts`) or Sleeper reports a bracket result, then on Live. Before then, Sleeper's bracket only mirrors the current standings, so Live shows `PlayoffsNotLiveNotice` instead.
 2. Build the roster-to-team display map.
 3. `resolveBracketMatchups()` resolves direct participants, winner/loser placeholders, results, and placement metadata.
 4. `SleeperBracketBoard` uses the Beta boards' proven three-column sizing, vertical distribution, card geometry, and responsive SVG winner connectors while leaving Sleeper's matchup graph untouched. Loser-fed placement games remain explicit without adding crossing connector clutter.
 
-The If Today switch uses current league-specific seeds and season weekly scoring averages in `sleeperBracket/ifToday.ts`, independently of published bracket results. Seeds 1-2 receive byes; round one pairs 3 vs 6 and 4 vs 5. The Toilet Bowl includes seeds 7-12, byes for 11-12, and loser-fed paths toward 12th place, with the projected last-place team called out. Equal averages favor the better seed. Race panels share the Beta renderer and week-three gate; previews require completed games. Bubble Watch, Bye Chase, and Division Races only appear when the same schedule-aware best/worst seeds used by Standings (`utils/grundleSeedRanges.ts`) leave the race open. On the official Playoffs page, the same simulation as Standings (`utils/grundleOdds.ts`) adds playoff odds to Bubble Watch and bye odds to Bye Chase for each team the race names, shown in the panel header; the odds are omitted whenever Standings would withhold them. The Beta If Today page does not load completed scores and shows no odds. NFL state failures suppress race updates without blocking bracket views.
+The If Today switch uses current league-specific seeds and season weekly scoring averages in `sleeperBracket/ifToday.ts`, independently of published bracket results. Seeds 1-2 receive byes; round one pairs 3 vs 6 and 4 vs 5. The Toilet Bowl includes seeds 7-12, byes for 11-12, and loser-fed paths toward 12th place, with the projected last-place team called out. Equal averages favor the better seed. Race panels share the Beta renderer and week-three gate; previews require completed games. Bubble Watch, Bye Chase, and Division Races only appear when the same schedule-aware best/worst seeds used by Standings (`utils/grundleSeedRanges.ts`) leave the race open. On the official Playoffs page, the same simulation as Standings (`utils/grundleOdds.ts`) adds playoff odds to Bubble Watch and bye odds to Bye Chase for each team the race names, shown in the panel header; the odds are omitted whenever Standings would withhold them. The Beta If Today page loads the same completed scores and shows the same odds. NFL state failures suppress race updates without blocking bracket views.
 
 Do not feed official bracket data through the custom `bracket/` routing engine.
 
@@ -229,13 +232,15 @@ For an ad hoc sample, paste Sleeper draft URLs or bare IDs into "Mock Drafts to 
 
 ### Grundle Bowl Beta
 
-1. Fetch users/rosters and compute internal teams/seeds.
+1. Fetch the league, users, and rosters and compute internal teams/seeds (the league's own seeding).
 2. Start from a cloned `BRACKET_TEMPLATE`.
 3. `assignSeedsToBracketSlots()` populates initial positions.
 4. Live mode converts Sleeper playoff results with `toBracketGameOutcomes()` and applies them through `applyGameOutcomesToBracket()` plus `ROUTING_RULES`.
 5. `Bracket` renders the Champ, Keeper, and Toilet boards.
 
 `BRACKET_TEMPLATE` contains 18 slots across the three boards. Never mutate the exported template.
+
+The Beta Standings view renders `StandingsPage` itself, so its data, seeding, and columns cannot drift from Standings, and splits the simulation into the proposal's starting spots with `GRUNDLE_BOWL_OUTLOOK_SEGMENTS` (Champ Bye 1-2, Champ Round 1 3-5, 6th Seed, Toilet Round 1 7-10, Toilet Bye 11-12). A unit test ties those bands to the template, so changing where seeds start means updating both.
 
 ## Beta bracket layout and routing
 
@@ -255,6 +260,8 @@ The connector renderer does not consistently show loser or cross-board movement;
 - Team highlighting.
 - BYE/TBD placeholders.
 - Reward/destination copy derived from slot and route metadata.
+
+`Bracket` takes the Score/Reward `BracketModeToggle` as `controls`. It sits on the Champ Bowl heading's line in a zero-height sticky row, so it pins below the site header over all three boards without moving them (`tests/e2e/grundle-bowl.spec.ts`).
 
 `ChampBracket`, `KeeperBracket`, and `ToiletBracket` declare column titles, subtitles, item order, Flexbox justification classes, ghost content, and height classes. Keep layout in these declarations rather than embedding API or seeding logic in presentation components.
 
@@ -334,6 +341,9 @@ Do not encode the Beta bracket's custom destinations into this path.
 - Use hard positioning only when the bracket connector/anchor geometry genuinely requires it.
 - The current selectable themes are Cupcake, Retro, Dim, and Dracula; `ThemeSelector.tsx` owns persistence.
 - The main mobile/desktop switch is Tailwind's `md:` breakpoint (768px).
+- The site header (`App.tsx`) is sticky and publishes its height as `--site-header-height`. Anything else pinned to the top of the page (the Standings header copy, the draftboard header, the constitution contents) uses `top-(--site-header-height)` or a `calc()` on it, so nothing slides under the header.
+- `html` has `scroll-padding-top` of the header height plus `--pinned-table-header-height`, which `StickyTableHeader` sets while its copy shows. Keyboard focus and anchor jumps therefore land clear of both. Anchor targets add only their own gap, such as `scroll-mt-4`, and never the header height again.
+- Because the header's links can be clicked from deep in a page, `App.tsx` scrolls to the top on each forward navigation. It skips Back/Forward (left to the browser) and links with a `#hash`. `tests/e2e/pinned-header.spec.ts` covers the scroll reset, anchors and focus.
 
 ## Testing
 

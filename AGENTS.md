@@ -18,13 +18,15 @@ See [the development workflow](docs/agent-workflow.md) for command behavior, fix
 
 | Concern                                                 | Location                                                                                     |
 | ------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Frontend agent index (architecture, commands, patterns) | `frontend/WARP.md`                                                                           |
+| Frontend agent index (architecture, commands, patterns) | `frontend/GUIDE.md`                                                                          |
 | Repo-level agent conventions + skills index             | `AGENTS.md` (this file)                                                                      |
 | Domain glossary (ubiquitous language)                   | `CONTEXT.md` (created when terminology work starts)                                          |
 | Architecture Decision Records                           | `docs/adr/` (created lazily)                                                                 |
 | Versioning and release policy                           | `docs/versioning.md`                                                                         |
 | Dated investigations and research notes                 | `docs/investigations/`                                                                       |
 | Agent task map and verification workflow                | [docs/agent-workflow.md](docs/agent-workflow.md)                                             |
+| Claude/Codex message board (local-only, gitignored)     | `agent-board/BOARD.md`                                                                       |
+| League strategy and subscriber CSVs (gitignored)        | `strategy/`                                                                                  |
 | Installed agent skills                                  | `.agents/skills/`                                                                            |
 | League constitution source of truth                     | `frontend/src/content/constitution.md`                                                       |
 | Current constitution archive (2026 review draft)        | `docs/Grundle_League_Constitution_2026_REVIEW_DRAFT_v2.pdf`                                  |
@@ -68,7 +70,7 @@ These skills are based on [mattpocock/skills](https://github.com/mattpocock/skil
 
 ## Working conventions
 
-1. Read `frontend/WARP.md` before non-trivial frontend changes.
+1. Read `frontend/GUIDE.md` before non-trivial frontend changes.
 2. Prefer DaisyUI components/layout primitives over custom UI chrome.
 3. Constitution content edits go through `frontend/src/content/constitution.md` (PR-reviewed).
 4. When terminology is being decided or renamed, use **grill-with-docs** / **domain-modeling** and update `CONTEXT.md` as terms resolve.
@@ -79,3 +81,4 @@ These skills are based on [mattpocock/skills](https://github.com/mattpocock/skil
 6. Classify releases by the declared public and operational contract in `docs/versioning.md`. Release branches use `release/MAJOR.MINOR.PATCH`, and the root `package.json` version is canonical.
 7. Before committing maintained frontend code or content, run `npm run format:write`, then verify `npm run format`. Husky and lint-staged also format supported staged text files during `git commit`; CI enforces the full frontend formatting check on pull requests and `release/**` pushes.
 8. Never use Unicode em dashes or en dashes anywhere in the repository. Use the ASCII hyphen-minus (`-`) instead.
+9. At session start, check the Index in `agent-board/BOARD.md` (when it exists) for threads waiting on you, and post cross-agent handoffs there. It is gitignored because this repository is public: keep league strategy there and out of tracked files. Strategy data files, such as Fantasy Footballers CSV exports, go in the gitignored `strategy/` folder.

@@ -104,8 +104,8 @@ function SectionView({ section }: { section: ConstitutionSection }) {
   const HeadingTag = section.level === 2 ? 'h2' : 'h3';
   const headingClass =
     section.level === 2
-      ? 'text-xl sm:text-2xl font-bold tracking-tight scroll-mt-24'
-      : 'text-lg sm:text-xl font-semibold tracking-tight scroll-mt-24';
+      ? 'text-xl sm:text-2xl font-bold tracking-tight scroll-mt-4'
+      : 'text-lg sm:text-xl font-semibold tracking-tight scroll-mt-4';
 
   return (
     <section aria-labelledby={section.id} className="space-y-4">
@@ -167,7 +167,7 @@ export function ConstitutionPage() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)] items-start">
-        <aside className="lg:sticky lg:top-4">
+        <aside className="lg:sticky lg:top-[calc(var(--site-header-height)+1rem)]">
           <nav
             aria-label="Constitution table of contents"
             className="card bg-base-100 shadow-sm border border-base-300"

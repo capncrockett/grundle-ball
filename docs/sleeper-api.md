@@ -25,7 +25,7 @@ https://api.sleeper.app/v1
 | NFL state                    | `/state/nfl`                          | `getNFLState()`              |
 | All NFL players              | `/players/nfl`                        | `getAllPlayers()`            |
 
-The official `/playoffs` page resolves and renders the two bracket responses as Sleeper provides them. It does not apply the Grundle Bowl Beta's Champ Bowl / Keeper Bowl / Toilet Bowl routing rules.
+The official `/playoffs` page resolves and renders the two bracket responses as Sleeper provides them. Until every roster's record reflects the final regular-season week, Sleeper's bracket only mirrors the current standings, so the page holds it back and opens on If Today instead. It does not apply the Grundle Bowl Beta's Champ Bowl / Keeper Bowl / Toilet Bowl routing rules.
 
 The `/history` page follows each league's `previous_league_id` and uses that league record's canonical `draft_id`. Draft picks marked `is_keeper: true` become keeper designations. Completed seasons are stored in `draftHistoryStore.json`; the active season is refreshed directly in the browser.
 

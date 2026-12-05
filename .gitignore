@@ -34,3 +34,11 @@ playwright-report/
 
 # Shared verification ownership
 .verification-lock/
+
+# Local agent message board (league strategy; never commit)
+agent-board/
+# Personal league strategy, including third-party Fantasy Footballers
+# exports (subscriber content). Keep them in strategy/; never commit.
+/strategy/
+# Safety net: a new export saved at the repository root is ignored too.
+/*.csv

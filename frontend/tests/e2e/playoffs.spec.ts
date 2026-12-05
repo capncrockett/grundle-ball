@@ -1,77 +1,84 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import type { SleeperRoster } from '../../src/api/sleeper';
 import {
   mockPlayoffLosersBracket,
   mockPlayoffWinnersBracket,
   mockSleeperLeague,
   mockSleeperRosters,
+  mockSleeperRostersAfter,
   mockSleeperUsers,
 } from '../../src/test/fixtures/sleeper';
 import { LEAGUE_ID } from '../../src/config/league';
 
+// The fixture rosters stand at 13 of 14 games; mockSleeperRostersAfter(14) is a final season.
+async function routeSleeper(page: Page, rosters: SleeperRoster[]) {
+  // The bare league route is anchored with a regex (path ends right after
+  // the league id, optional query string only) so it can never also match
+  // the /users, /rosters, /winners_bracket, /losers_bracket sub-paths,
+  // regardless of Playwright's route registration/matching order.
+  await page.route(`**/league/${LEAGUE_ID}/users**`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(mockSleeperUsers),
+    }),
+  );
+  await page.route(`**/league/${LEAGUE_ID}/rosters**`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(rosters),
+    }),
+  );
+  await page.route(`**/league/${LEAGUE_ID}/winners_bracket**`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(mockPlayoffWinnersBracket),
+    }),
+  );
+  await page.route(`**/league/${LEAGUE_ID}/losers_bracket**`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(mockPlayoffLosersBracket),
+    }),
+  );
+  await page.route(new RegExp(`/league/${LEAGUE_ID}(\\?.*)?$`), (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(mockSleeperLeague),
+    }),
+  );
+
+  await page.route('**/state/nfl**', (route) =>
+    route.fulfill({ json: { season: mockSleeperLeague.season, week: 13 } }),
+  );
+  // Thirteen scored weeks plus the final week's pairings, so race odds load.
+  await page.route(`**/league/${LEAGUE_ID}/matchups/**`, (route) => {
+    const week = Number(new URL(route.request().url()).pathname.split('/').pop());
+    const rows = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((rosterId) => ({
+      roster_id: rosterId,
+      matchup_id: Math.ceil(rosterId / 2),
+      points: week === 14 ? 0 : 140 - rosterId * 4,
+      starters: [],
+      players: [],
+    }));
+    return route.fulfill({ json: rows });
+  });
+}
+
 test.describe('Playoffs bracket layout', () => {
-  test('preview race controls and Toilet Bowl fit, and live avatars stay inside cards', async ({
+  test('opens on If Today with race controls and the Toilet Bowl in view, while Live waits for Week 14', async ({
     page,
   }, testInfo) => {
-    // The bare league route is anchored with a regex (path ends right after
-    // the league id, optional query string only) so it can never also match
-    // the /users, /rosters, /winners_bracket, /losers_bracket sub-paths,
-    // regardless of Playwright's route registration/matching order.
-    await page.route(`**/league/${LEAGUE_ID}/users**`, (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(mockSleeperUsers),
-      }),
-    );
-    await page.route(`**/league/${LEAGUE_ID}/rosters**`, (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(mockSleeperRosters),
-      }),
-    );
-    await page.route(`**/league/${LEAGUE_ID}/winners_bracket**`, (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(mockPlayoffWinnersBracket),
-      }),
-    );
-    await page.route(`**/league/${LEAGUE_ID}/losers_bracket**`, (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(mockPlayoffLosersBracket),
-      }),
-    );
-    await page.route(new RegExp(`/league/${LEAGUE_ID}(\\?.*)?$`), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(mockSleeperLeague),
-      }),
-    );
-
-    await page.route('**/state/nfl**', (route) =>
-      route.fulfill({ json: { season: mockSleeperLeague.season, week: 13 } }),
-    );
-    // Thirteen scored weeks plus the final week's pairings, so race odds load.
-    await page.route(`**/league/${LEAGUE_ID}/matchups/**`, (route) => {
-      const week = Number(new URL(route.request().url()).pathname.split('/').pop());
-      const rows = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((rosterId) => ({
-        roster_id: rosterId,
-        matchup_id: Math.ceil(rosterId / 2),
-        points: week === 14 ? 0 : 140 - rosterId * 4,
-        starters: [],
-        players: [],
-      }));
-      return route.fulfill({ json: rows });
-    });
+    await routeSleeper(page, mockSleeperRosters);
     await page.goto('/playoffs');
-    await expect(
-      page.getByRole('heading', { name: 'Championship Bracket', exact: true }),
-    ).toBeVisible();
-    await page.getByRole('button', { name: 'If Today', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'If Today', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await expect(
       page.getByRole('heading', { name: 'Projected Championship Bracket', exact: true }),
     ).toBeVisible();
@@ -110,7 +117,32 @@ test.describe('Playoffs bracket layout', () => {
     await expect(toilet.getByText('BYE', { exact: true })).toHaveCount(2);
     await expect(toilet.getByText('Last Place', { exact: true })).toBeVisible();
     await expect(toilet.getByText(/Decides 11th \/ 12th/)).toBeVisible();
+
+    // Sleeper's bracket only mirrors the standings until the final week is official.
     await page.getByRole('button', { name: 'Live Playoffs', exact: true }).click();
+    await expect(page.getByTestId('playoffs-not-live')).toContainText(
+      'The playoffs go live once Week 14 is officially final on Sleeper.',
+    );
+    await expect(
+      page.getByRole('heading', { name: 'Championship Bracket', exact: true }),
+    ).toBeHidden();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+  });
+
+  test('opens on Live once the regular season is final, with avatars inside their cards', async ({
+    page,
+  }) => {
+    await routeSleeper(page, mockSleeperRostersAfter(14));
+    await page.goto('/playoffs');
+    await expect(page.getByRole('button', { name: 'Live Playoffs', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(
+      page.getByRole('heading', { name: 'Championship Bracket', exact: true }),
+    ).toBeVisible();
 
     // Roster 1 (user1, "Big Ol' TDs") has a round-1 bye in the winners bracket
     // fixture, so its card renders a real team avatar next to a BYE row.

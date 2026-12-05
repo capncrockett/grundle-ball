@@ -182,8 +182,20 @@ describe('buildPlayoffNarratives', () => {
   });
 
   it('exposes glossary entries for standings UI', () => {
-    const sixSeed = STANDINGS_GLOSSARY.find((entry) => entry.code === '6');
-    expect(sixSeed?.description).toMatch(/6th seed/i);
+    // Only codes the Standings table actually shows.
+    expect(STANDINGS_GLOSSARY.map((entry) => entry.code)).toEqual([
+      'x',
+      'y',
+      'z',
+      '*',
+      '6',
+      'bw',
+      'sc',
+    ]);
+    // Constitution section 11: seed 6 is the most Points For after Seeds 1-5 are set.
+    expect(STANDINGS_GLOSSARY.find((entry) => entry.code === '6')?.description).toBe(
+      'Currently holds the 6th seed (most Points For among the teams left after Seeds 1-5)',
+    );
     expect(STANDINGS_GLOSSARY.find((entry) => entry.code === 'bw')?.description).toMatch(
       /Best\/Worst/i,
     );

@@ -15,7 +15,33 @@ test('Sister League standings, races, and scoring work without live APIs', async
   await expect(page.getByRole('heading', { name: snapshot.leagueName, exact: true })).toBeVisible();
   const standings = page.getByRole('table', { name: 'Standings' });
   await expect(standings.getByRole('row')).toHaveCount(snapshot.teams.length + 1);
-  await expect(standings.getByRole('columnheader', { name: 'Playoffs' })).toBeVisible();
+  const seasonOver = snapshot.teams.every(
+    (team) => team.wins + team.losses + team.ties >= snapshot.regularSeasonWeeks,
+  );
+  if (seasonOver) {
+    // The Outlook column leaves with the regular season; the page integration
+    // tests cover it with a fixture.
+    await expect(standings.getByRole('columnheader', { name: 'Outlook' })).toHaveCount(0);
+    testInfo.annotations.push({
+      type: 'skipped-check',
+      description: 'Outlook: the checked-in snapshot is past the regular season',
+    });
+  } else {
+    await expect(page.getByRole('list', { name: 'Outlook key' })).toBeVisible();
+    await expect(standings.getByRole('columnheader', { name: 'Outlook' })).toBeVisible();
+    const bars = standings.getByRole('button', { name: /outlook:/ });
+    await expect(bars).toHaveCount(snapshot.teams.length);
+    // The whole leader's bar fits on screen, phones included, without scrolling the table.
+    const leaderBar = bars.first();
+    const box = await leaderBar.boundingBox();
+    const viewportWidth = await page.evaluate(() => window.innerWidth);
+    expect(box && box.x >= 0 && box.x + box.width <= viewportWidth).toBe(true);
+    await leaderBar.click();
+    await expect(leaderBar).toHaveAttribute('aria-expanded', 'true');
+    await expect(
+      standings.getByText(`Top ${snapshot.playoffTeamCount.toString()} `, { exact: false }),
+    ).toBeVisible();
+  }
   await expect(
     page.getByRole('navigation').getByRole('link', { name: /sister league/i }),
   ).toHaveCount(0);

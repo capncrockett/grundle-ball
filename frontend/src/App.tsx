@@ -1,7 +1,15 @@
-import { lazy, Suspense } from 'react';
-import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import {
+  Link,
+  Navigate,
+  NavigationType,
+  Route,
+  Routes,
+  useLocation,
+  useNavigationType,
+} from 'react-router-dom';
 import { SpeedInsights } from '@vercel/speed-insights/react';
-import { GrundleBowlBetaLayout } from './components/GrundleBowlBetaLayout';
+import { GrundleBowlBetaLanding, GrundleBowlBetaLayout } from './components/GrundleBowlBetaLayout';
 import { ThemeSelector } from './components/ThemeSelector';
 import { ConstitutionPage } from './pages/ConstitutionPage';
 import { MatchupsPage } from './pages/MatchupsPage';
@@ -12,6 +20,7 @@ import { StandingsPage } from './pages/StandingsPage';
 import { isDraftIntelHost } from './draftIntelAccess';
 
 const HistoryPage = lazy(() => import('./pages/HistoryPage'));
+const GrundleBowlStandingsPage = lazy(() => import('./pages/GrundleBowlStandingsPage'));
 // Public but unlisted: no nav link. See frontend/src/config/league.ts SISTER_LEAGUE.
 const SisterLeaguePage = lazy(() => import('./pages/SisterLeaguePage'));
 const draftIntelBuildEnabled =
@@ -20,6 +29,45 @@ const draftIntelEnabled =
   draftIntelBuildEnabled &&
   isDraftIntelHost(typeof window === 'undefined' ? undefined : window.location.hostname);
 const DraftIntelPage = draftIntelEnabled ? lazy(() => import('./pages/DraftIntelPage')) : null;
+
+/**
+ * Publishes the sticky site header's height as --site-header-height, so
+ * anything else pinned to the top of the page (table headers, a table of
+ * contents) can sit just below it.
+ */
+function useSiteHeaderHeight(headerRef: RefObject<HTMLElement | null>): void {
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+    const root = document.documentElement;
+    const publish = () => {
+      root.style.setProperty('--site-header-height', `${header.offsetHeight.toString()}px`);
+    };
+    publish();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publish);
+    observer?.observe(header);
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty('--site-header-height');
+    };
+  }, [headerRef]);
+}
+
+/**
+ * Opens each new page at the top. The site header stays pinned, so its links
+ * can be clicked from deep in a page, and the next page would otherwise open
+ * at that depth. Back and forward keep the browser's own scroll restoration,
+ * and a link to an anchor lands on the anchor.
+ */
+function useScrollToTopOnNavigate(): void {
+  const { pathname, hash } = useLocation();
+  const navigationType = useNavigationType();
+  // Before paint, so the new page never shows at the old depth.
+  useLayoutEffect(() => {
+    if (navigationType === NavigationType.Pop || hash) return;
+    window.scrollTo(0, 0);
+  }, [pathname, hash, navigationType]);
+}
 
 type NavLinkProps = {
   to: string;
@@ -59,9 +107,13 @@ const envLabel = buildInfo.vercelEnv ?? 'development';
 const repoUrl = 'https://github.com/capncrockett/grundle-ball';
 
 export default function App() {
+  const headerRef = useRef<HTMLElement>(null);
+  useSiteHeaderHeight(headerRef);
+  useScrollToTopOnNavigate();
+
   return (
     <div className="min-h-screen flex flex-col bg-base-200 text-base-content">
-      <header className="navbar bg-base-100 shadow-md">
+      <header ref={headerRef} className="navbar sticky top-0 z-40 bg-base-100 shadow-md">
         <div className="navbar-start">
           <span className="btn btn-ghost normal-case text-sm sm:text-xl font-bold">
             <span className="sm:hidden">GB</span>
@@ -215,7 +267,27 @@ export default function App() {
           <Route path="/constitution" element={<ConstitutionPage />} />
           <Route
             path="/beta/grundle-bowl"
-            element={<Navigate to="/beta/grundle-bowl/live" replace />}
+            element={
+              <GrundleBowlBetaLayout>
+                <GrundleBowlBetaLanding />
+              </GrundleBowlBetaLayout>
+            }
+          />
+          <Route
+            path="/beta/grundle-bowl/standings"
+            element={
+              <GrundleBowlBetaLayout>
+                <Suspense
+                  fallback={
+                    <div className="flex justify-center py-16">
+                      <span className="loading loading-spinner loading-lg" />
+                    </div>
+                  }
+                >
+                  <GrundleBowlStandingsPage />
+                </Suspense>
+              </GrundleBowlBetaLayout>
+            }
           />
           <Route
             path="/beta/grundle-bowl/live"

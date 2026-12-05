@@ -1,6 +1,9 @@
 import { screen, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import App from './App';
 import { renderWithRouter } from './test/testUtils';
+import { server } from './test/server';
+import { mockSleeperRostersAfter } from './test/fixtures/sleeper';
 
 describe('App routing and navigation', () => {
   it('redirects "/" to "/standings" and highlights nav', async () => {
@@ -57,5 +60,43 @@ describe('App routing and navigation', () => {
     const banner = screen.getByRole('banner');
     const betaLink = within(banner).getByRole('link', { name: /grundle bowl/i });
     expect(betaLink).toHaveClass('btn-active');
+  });
+  it('opens the Grundle Bowl beta on If Today until the regular season is final', async () => {
+    // The default fixtures stand at 13 of 14 games.
+    renderWithRouter(<App />, { route: '/beta/grundle-bowl' });
+
+    expect(
+      await screen.findByRole('heading', { name: /if the season ended today/i }),
+    ).toBeInTheDocument();
+    const tabs = within(screen.getByRole('navigation', { name: 'Grundle Bowl views' }));
+    expect(tabs.getByRole('link', { name: 'If Today' })).toHaveAttribute('aria-current', 'page');
+    expect(tabs.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Standings',
+      'If Today',
+      'Live',
+    ]);
+  });
+
+  it('opens the Grundle Bowl beta on Live once the regular season is final', async () => {
+    server.use(
+      http.get('https://api.sleeper.app/v1/league/:leagueId/rosters', () =>
+        HttpResponse.json(mockSleeperRostersAfter(14)),
+      ),
+    );
+    renderWithRouter(<App />, { route: '/beta/grundle-bowl' });
+
+    expect(await screen.findByRole('heading', { name: /live playoffs/i })).toBeInTheDocument();
+    const tabs = within(screen.getByRole('navigation', { name: 'Grundle Bowl views' }));
+    expect(tabs.getByRole('link', { name: 'Live' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('routes to the Grundle Bowl standings', async () => {
+    renderWithRouter(<App />, { route: '/beta/grundle-bowl/standings' });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Grundle Bowl Standings' }),
+    ).toBeInTheDocument();
+    const banner = screen.getByRole('banner');
+    expect(within(banner).getByRole('link', { name: /grundle bowl/i })).toHaveClass('btn-active');
   });
 });

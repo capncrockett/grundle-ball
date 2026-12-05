@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
+  getLeague,
   getLeagueRosters,
   getLeagueUsers,
   getNFLState,
@@ -17,6 +19,8 @@ import { TeamAvatars } from '../components/common/TeamAvatars';
 import { BracketModeToggle } from '../components/common/BracketModeToggle';
 import { TeamSelector } from '../components/common/TeamSelector';
 import { LEAGUE_ID, PLAYOFF_WEEKS } from '../config/league';
+import { regularSeasonFinal, regularSeasonWeeksFor } from '../utils/grundleSeedRanges';
+import { PlayoffsNotLiveNotice } from '../components/common/PlayoffsNotLiveNotice';
 
 const ROUND_1_ROUNDS: BracketSlot['round'][] = ['champ_round_1', 'toilet_round_1'];
 const ROUND_2_ROUNDS: BracketSlot['round'][] = ['champ_round_2', 'toilet_round_2', 'keeper_main'];
@@ -93,6 +97,9 @@ export default function PlayoffsLivePage() {
     null,
   );
   const [currentWeek, setCurrentWeek] = useState<number | null>(null);
+  // Live waits for Sleeper to record the final regular-season week, as on Playoffs.
+  const [live, setLive] = useState<boolean | null>(null);
+  const [finalWeek, setFinalWeek] = useState<number>(PLAYOFF_WEEKS.round1 - 1);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedTeamId, setSelectedTeamId] = useState<number | null>(null);
@@ -105,21 +112,32 @@ export default function PlayoffsLivePage() {
         setError(null);
         setByeWeekPointsByTeamId(null);
 
-        // Fetch all required data in parallel
-        const [users, rosters, nflState, round1Matchups, round2Matchups, finalsMatchups] =
-          await Promise.all([
-            getLeagueUsers(LEAGUE_ID),
-            getLeagueRosters(LEAGUE_ID),
-            getNFLState(),
-            getLeagueMatchupsForWeek(LEAGUE_ID, PLAYOFF_WEEKS.round1),
-            getLeagueMatchupsForWeek(LEAGUE_ID, PLAYOFF_WEEKS.round2),
-            getLeagueMatchupsForWeek(LEAGUE_ID, PLAYOFF_WEEKS.finals),
-          ]);
+        const [league, users, rosters] = await Promise.all([
+          getLeague(LEAGUE_ID),
+          getLeagueUsers(LEAGUE_ID),
+          getLeagueRosters(LEAGUE_ID),
+        ]);
 
         // Build team data with seeds
-        const merged = mergeRostersAndUsersToTeams(rosters, users);
+        const merged = mergeRostersAndUsersToTeams(rosters, users, league);
         const withSeeds = computeSeeds(merged);
+        const regularSeasonWeeks = regularSeasonWeeksFor(league);
+        setFinalWeek(regularSeasonWeeks);
         setTeams(withSeeds);
+
+        // The current week and playoff scores matter only once the bracket is
+        // live, so until then their requests are not made and cannot fail.
+        if (!regularSeasonFinal(merged, regularSeasonWeeks)) {
+          setLive(false);
+          return;
+        }
+
+        const [nflState, round1Matchups, round2Matchups, finalsMatchups] = await Promise.all([
+          getNFLState(),
+          getLeagueMatchupsForWeek(LEAGUE_ID, PLAYOFF_WEEKS.round1),
+          getLeagueMatchupsForWeek(LEAGUE_ID, PLAYOFF_WEEKS.round2),
+          getLeagueMatchupsForWeek(LEAGUE_ID, PLAYOFF_WEEKS.finals),
+        ]);
         const teamsById = new Map<number, Team>();
         withSeeds.forEach((team) => {
           teamsById.set(team.sleeperRosterId, team);
@@ -158,6 +176,7 @@ export default function PlayoffsLivePage() {
         });
 
         setSlots(bracketSlots);
+        setLive(true);
       } catch (err) {
         console.error(err);
         setError(err instanceof Error ? err.message : 'Unknown error');
@@ -210,30 +229,35 @@ export default function PlayoffsLivePage() {
         <div>
           <h1 className="text-2xl font-bold">Live Playoffs</h1>
           <p className="text-sm text-base-content/60">
-            Real-time playoff bracket with live results from Sleeper.
+            The Grundle Bowl bracket played out with real playoff scores from Sleeper.
           </p>
         </div>
 
         {/* controls */}
-        <div className="flex flex-wrap items-center gap-3">
-          {/* mode toggle */}
-          <BracketModeToggle
-            mode={mode}
-            onModeChange={(nextMode) => {
-              setMode(nextMode);
-            }}
-          />
-
-          {/* team selector */}
-          <TeamSelector
-            teams={teams}
-            selectedTeamId={selectedTeamId}
-            onSelectedTeamChange={setSelectedTeamId}
-          />
-        </div>
+        {live && (
+          <div className="flex flex-wrap items-center gap-3">
+            {/* team selector */}
+            <TeamSelector
+              teams={teams}
+              selectedTeamId={selectedTeamId}
+              onSelectedTeamChange={setSelectedTeamId}
+            />
+          </div>
+        )}
       </div>
 
-      {pvpInfo && (
+      {!isLoading && !error && live === false && (
+        <PlayoffsNotLiveNotice
+          finalWeek={finalWeek}
+          ifToday={
+            <Link to="/beta/grundle-bowl/if-today" className="link font-semibold">
+              If Today
+            </Link>
+          }
+        />
+      )}
+
+      {live && pvpInfo && (
         <div className="card bg-base-200 shadow-md sm:max-w-[50%] sm:mx-auto">
           <div className="card-body gap-3">
             <div className="text-xs font-semibold uppercase text-base-content/60">Head-to-head</div>
@@ -313,13 +337,14 @@ export default function PlayoffsLivePage() {
         <p className="text-sm text-base-content/60">No teams found.</p>
       )}
 
-      {!isLoading && !error && teams.length > 0 && (
+      {!isLoading && !error && live && teams.length > 0 && (
         <Bracket
           slots={slots}
           teams={teams}
           highlightTeamId={selectedTeamId}
           mode={mode}
           byeWeekPointsByTeamId={byeWeekPointsByTeamId}
+          controls={<BracketModeToggle mode={mode} onModeChange={setMode} />}
         />
       )}
     </div>
