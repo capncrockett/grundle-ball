@@ -41,7 +41,7 @@ const preseasonRosters: SleeperRoster[] = mockSleeperRosters.map((roster, index)
 test.describe('Standings page during the regular season', () => {
   test('shows an Outlook bar per team that fits on screen and opens its numbers', async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.route(`**/league/${LEAGUE_ID}/users**`, (route) =>
       route.fulfill({ json: mockSleeperUsers }),
     );
@@ -93,6 +93,38 @@ test.describe('Standings page during the regular season', () => {
       return wrapper ? wrapper.scrollHeight > wrapper.clientHeight : true;
     });
     expect(scrollsVertically).toBe(false);
+
+    // The header copy stays out of sight until the real header leaves the window,
+    // then pins to the top, column for column, even after a sideways scroll.
+    const stickyHeader = page.getByTestId('sticky-table-header');
+    await expect(stickyHeader).toBeHidden();
+    await standings
+      .getByRole('row')
+      .nth(8)
+      .evaluate((row) => {
+        row.scrollIntoView({ block: 'start' });
+      });
+    await expect(stickyHeader).toBeVisible();
+    await expect.poll(async () => (await stickyHeader.boundingBox())?.y).toBe(0);
+
+    const realRecord = standings.getByRole('columnheader', { name: 'Record', exact: true });
+    const copyRecord = stickyHeader.locator('th', { hasText: /^Record$/ });
+    const columnsAligned = async () => {
+      const [real, copy] = await Promise.all([realRecord.boundingBox(), copyRecord.boundingBox()]);
+      return real && copy
+        ? Math.abs(real.x - copy.x) < 1 && Math.abs(real.width - copy.width) < 1
+        : false;
+    };
+    await expect.poll(columnsAligned).toBe(true);
+    const scrolledBy = await standings.evaluate((table) => {
+      const wrapper = table.parentElement;
+      if (!wrapper) return 0;
+      wrapper.scrollLeft = 160;
+      return wrapper.scrollLeft;
+    });
+    // The phone's table is wider than the screen, so the sideways scroll really happens there.
+    if (testInfo.project.name === 'iphone-12') expect(scrolledBy).toBeGreaterThan(0);
+    await expect.poll(columnsAligned).toBe(true);
   });
 });
 

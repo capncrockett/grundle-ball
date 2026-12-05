@@ -1,6 +1,6 @@
 // src/pages/StandingsPage.tsx
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getLeague, getLeagueRosters, getLeagueUsers } from '../api/sleeper';
 import type { SleeperLeague } from '../api/sleeper';
 import { mergeRostersAndUsersToTeams, computeSeeds } from '../utils/sleeperTransforms';
@@ -25,6 +25,7 @@ import {
   SeasonOutlookBar,
 } from '../components/common/SeasonOutlookBar';
 import { playoffOutlookSegments, playoffOutlookTotal } from '../components/common/outlookSegments';
+import { StickyTableHeader, type TableColumn } from '../components/common/StickyTableHeader';
 import { computeStandingsInsights, MIN_GAMES_FOR_INSIGHTS } from './standingsInsights';
 import { STANDINGS_GLOSSARY } from './narratives.tsx';
 import {
@@ -88,7 +89,12 @@ const groupTeamsByDivision = (teams: Team[]): DivisionRosterGroup[] => {
     });
 };
 
+// Tighter cells on phones keep Seed, Team and the whole Outlook bar on screen.
+const STANDINGS_TABLE_CLASS = 'table table-zebra w-full max-sm:[&_td]:px-2 max-sm:[&_th]:px-2';
+
 export function StandingsPage() {
+  const standingsTableRef = useRef<HTMLTableElement>(null);
+  const standingsScrollRef = useRef<HTMLDivElement>(null);
   const [teams, setTeams] = useState<Team[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -321,6 +327,28 @@ export function StandingsPage() {
   const isDivisionlessLeague = !hasDivisionData && !leagueHasDivisionsConfigured;
   const showDivisionDataWarning = !hasDivisionData && leagueHasDivisionsConfigured;
   const showDivisionColumn = !isDivisionlessLeague;
+  // One list drives the table's header and its sticky copy, so they cannot drift.
+  const standingsColumns: TableColumn[] = [
+    { key: 'seed', label: 'Seed' },
+    { key: 'team', label: 'Team' },
+    ...(gamesRemain
+      ? [
+          {
+            key: 'outlook',
+            label: 'Outlook',
+            title: "Where each team's simulated finishes land. Tap a bar for the numbers.",
+          },
+        ]
+      : []),
+    ...(showDivisionColumn ? [{ key: 'division', label: 'Division' }] : []),
+    { key: 'bw', label: 'B/W' },
+    { key: 'owner', label: 'Owner' },
+    { key: 'record', label: 'Record' },
+    { key: 'pf', label: 'Points For' },
+    { key: 'pa', label: 'Points Against' },
+    { key: 'avg-pf', label: 'Avg PF/Week' },
+    { key: 'pa-pf', label: 'PA/PF' },
+  ];
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-6">
@@ -543,118 +571,118 @@ export function StandingsPage() {
           {hasStandingsData && (
             <>
               {gamesRemain && <OutlookKey segments={outlookSegments} />}
-              {/* Scrolls sideways only; the page itself scrolls through all twelve teams. */}
-              <div className="overflow-x-auto overscroll-x-contain touch-pan-x touch-pan-y">
-                {/* Tighter cells on phones keep Seed, Team and the whole Outlook bar on screen. */}
-                <table className="table table-zebra w-full max-sm:[&_td]:px-2 max-sm:[&_th]:px-2">
-                  <thead className="bg-base-200">
-                    <tr>
-                      <th>Seed</th>
-                      <th>Team</th>
-                      {gamesRemain && (
-                        <th title="Where each team's simulated finishes land. Tap a bar for the numbers.">
-                          Outlook
-                        </th>
-                      )}
-                      {showDivisionColumn && <th>Division</th>}
-                      <th>B/W</th>
-                      <th>Owner</th>
-                      <th>Record</th>
-                      <th>Points For</th>
-                      <th>Points Against</th>
-                      <th>Avg PF/Week</th>
-                      <th>PA/PF</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {teams.map((team) => {
-                      const played = gamesPlayed(team);
-                      const avgPoints = played > 0 ? team.pointsFor / played : 0;
-                      const paPfRatio =
-                        team.pointsFor > 0 ? team.pointsAgainst / team.pointsFor : null;
-                      const bw = bestWorstRange(team, teams, marginByTeam, latestCompletedWeek);
-                      const outlook = simulation?.outlooks.get(team.sleeperRosterId);
+              <div>
+                <StickyTableHeader
+                  columns={standingsColumns}
+                  tableRef={standingsTableRef}
+                  scrollRef={standingsScrollRef}
+                  tableClassName={STANDINGS_TABLE_CLASS}
+                />
+                {/* Scrolls sideways only; the page itself scrolls through all twelve teams. */}
+                <div
+                  ref={standingsScrollRef}
+                  className="overflow-x-auto overscroll-x-contain touch-pan-x touch-pan-y"
+                >
+                  <table ref={standingsTableRef} className={STANDINGS_TABLE_CLASS}>
+                    <thead className="bg-base-200">
+                      <tr>
+                        {standingsColumns.map((column) => (
+                          <th key={column.key} title={column.title}>
+                            {column.label}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {teams.map((team) => {
+                        const played = gamesPlayed(team);
+                        const avgPoints = played > 0 ? team.pointsFor / played : 0;
+                        const paPfRatio =
+                          team.pointsFor > 0 ? team.pointsAgainst / team.pointsFor : null;
+                        const bw = bestWorstRange(team, teams, marginByTeam, latestCompletedWeek);
+                        const outlook = simulation?.outlooks.get(team.sleeperRosterId);
 
-                      return (
-                        <tr key={team.sleeperRosterId}>
-                          <td className="font-semibold">{team.seed ?? team.rank}</td>
-                          <td>
-                            <div className="flex items-center gap-2">
-                              <TeamAvatars
-                                teamName={team.teamName}
-                                teamAvatarUrl={team.teamAvatarUrl}
-                                userAvatarUrl={team.userAvatarUrl}
-                                userDisplayName={team.ownerDisplayName}
-                                showUserAvatar={false}
-                                size="md"
-                              />
-                              <span className="flex items-center gap-1">
-                                {team.teamName}
-                                <span className="flex items-center gap-0.5 text-[0.6rem] text-base-content/60">
-                                  {teamBadges(team, bw).map((code) => (
-                                    <span
-                                      key={code}
-                                      title={
-                                        STANDINGS_GLOSSARY.find((g) => g.code === code)
-                                          ?.description ?? ''
-                                      }
-                                    >
-                                      {code}
-                                    </span>
-                                  ))}
-                                </span>
-                              </span>
-                            </div>
-                          </td>
-                          {gamesRemain && (
+                        return (
+                          <tr key={team.sleeperRosterId}>
+                            <td className="font-semibold">{team.seed ?? team.rank}</td>
                             <td>
-                              {outlook ? (
-                                <SeasonOutlookBar
+                              <div className="flex items-center gap-2">
+                                <TeamAvatars
                                   teamName={team.teamName}
-                                  outlook={outlook}
-                                  bounds={bw}
-                                  segments={outlookSegments}
-                                  total={outlookTotal}
+                                  teamAvatarUrl={team.teamAvatarUrl}
+                                  userAvatarUrl={team.userAvatarUrl}
+                                  userDisplayName={team.ownerDisplayName}
+                                  showUserAvatar={false}
+                                  size="md"
                                 />
-                              ) : (
-                                '-'
+                                <span className="flex items-center gap-1">
+                                  {team.teamName}
+                                  <span className="flex items-center gap-0.5 text-[0.6rem] text-base-content/60">
+                                    {teamBadges(team, bw).map((code) => (
+                                      <span
+                                        key={code}
+                                        title={
+                                          STANDINGS_GLOSSARY.find((g) => g.code === code)
+                                            ?.description ?? ''
+                                        }
+                                      >
+                                        {code}
+                                      </span>
+                                    ))}
+                                  </span>
+                                </span>
+                              </div>
+                            </td>
+                            {gamesRemain && (
+                              <td>
+                                {outlook ? (
+                                  <SeasonOutlookBar
+                                    teamName={team.teamName}
+                                    outlook={outlook}
+                                    bounds={bw}
+                                    segments={outlookSegments}
+                                    total={outlookTotal}
+                                  />
+                                ) : (
+                                  '-'
+                                )}
+                              </td>
+                            )}
+                            {showDivisionColumn && <td>{team.divisionName ?? 'Unassigned'}</td>}
+                            <td className="text-sm text-base-content/80">
+                              {bw.label}
+                              {bw.statCorrectionRisk && (
+                                <span className="ml-1 text-[0.65rem] text-base-content/60">sc</span>
                               )}
                             </td>
-                          )}
-                          {showDivisionColumn && <td>{team.divisionName ?? 'Unassigned'}</td>}
-                          <td className="text-sm text-base-content/80">
-                            {bw.label}
-                            {bw.statCorrectionRisk && (
-                              <span className="ml-1 text-[0.65rem] text-base-content/60">sc</span>
-                            )}
-                          </td>
-                          <td>
-                            <div className="flex items-center gap-2">
-                              {team.userAvatarUrl && (
-                                <div className="avatar">
-                                  <div className="w-8 rounded-full">
-                                    <img src={team.userAvatarUrl} alt={team.ownerDisplayName} />
+                            <td>
+                              <div className="flex items-center gap-2">
+                                {team.userAvatarUrl && (
+                                  <div className="avatar">
+                                    <div className="w-8 rounded-full">
+                                      <img src={team.userAvatarUrl} alt={team.ownerDisplayName} />
+                                    </div>
                                   </div>
-                                </div>
+                                )}
+                                <span>{team.ownerDisplayName}</span>
+                              </div>
+                            </td>
+                            <td>
+                              {formatRecord(team.record)}
+                              {bw.statCorrectionRisk && (
+                                <span className="ml-1 text-[0.65rem] text-base-content/60">sc</span>
                               )}
-                              <span>{team.ownerDisplayName}</span>
-                            </div>
-                          </td>
-                          <td>
-                            {formatRecord(team.record)}
-                            {bw.statCorrectionRisk && (
-                              <span className="ml-1 text-[0.65rem] text-base-content/60">sc</span>
-                            )}
-                          </td>
-                          <td>{team.pointsFor.toFixed(2)}</td>
-                          <td>{team.pointsAgainst.toFixed(2)}</td>
-                          <td>{avgPoints.toFixed(2)}</td>
-                          <td>{paPfRatio !== null ? paPfRatio.toFixed(2) : '-'}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                            </td>
+                            <td>{team.pointsFor.toFixed(2)}</td>
+                            <td>{team.pointsAgainst.toFixed(2)}</td>
+                            <td>{avgPoints.toFixed(2)}</td>
+                            <td>{paPfRatio !== null ? paPfRatio.toFixed(2) : '-'}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
               <div className="card bg-base-200 mt-4">
                 <div className="card-body p-4 space-y-1">
