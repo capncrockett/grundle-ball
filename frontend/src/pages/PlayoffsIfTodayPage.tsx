@@ -270,14 +270,6 @@ function PlayoffsIfTodayPage() {
 
         {/* controls */}
         <div className="flex flex-wrap items-center gap-3">
-          {/* mode toggle */}
-          <BracketModeToggle
-            mode={mode}
-            onModeChange={(nextMode) => {
-              setMode(nextMode);
-            }}
-          />
-
           {/* team selector */}
           <TeamSelector
             teams={teams}
@@ -371,7 +363,13 @@ function PlayoffsIfTodayPage() {
       )}
 
       {!isLoading && !error && hasCompletedGame && (
-        <Bracket slots={slots} teams={teams} highlightTeamId={selectedTeamId} mode={mode} />
+        <Bracket
+          slots={slots}
+          teams={teams}
+          highlightTeamId={selectedTeamId}
+          mode={mode}
+          controls={<BracketModeToggle mode={mode} onModeChange={setMode} />}
+        />
       )}
     </div>
   );

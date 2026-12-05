@@ -261,6 +261,8 @@ The connector renderer does not consistently show loser or cross-board movement;
 - BYE/TBD placeholders.
 - Reward/destination copy derived from slot and route metadata.
 
+`Bracket` takes the Score/Reward `BracketModeToggle` as `controls`. It sits on the Champ Bowl heading's line in a zero-height sticky row, so it pins below the site header over all three boards without moving them (`tests/e2e/grundle-bowl.spec.ts`).
+
 `ChampBracket`, `KeeperBracket`, and `ToiletBracket` declare column titles, subtitles, item order, Flexbox justification classes, ghost content, and height classes. Keep layout in these declarations rather than embedding API or seeding logic in presentation components.
 
 Example of the current column interface:

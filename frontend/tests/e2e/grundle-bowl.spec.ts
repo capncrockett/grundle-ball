@@ -49,6 +49,46 @@ test.describe('Grundle Bowl Beta', () => {
     await expect(page.getByRole('heading', { name: 'Champ Bowl', exact: true })).toBeHidden();
   });
 
+  test('the mode toggle sits level with the Champ Bowl heading and stays in reach below it', async ({
+    page,
+  }) => {
+    await routeSleeper(page, mockSleeperRosters);
+    await page.goto('/beta/grundle-bowl/if-today');
+    const champHeading = page.getByRole('heading', { name: 'Champ Bowl', exact: true });
+    const reward = page.getByRole('button', { name: 'Reward mode' });
+    await expect(champHeading).toBeVisible();
+
+    // At rest, on the heading's line and to its right.
+    const [headingBox, rewardBox] = await Promise.all([
+      champHeading.boundingBox(),
+      reward.boundingBox(),
+    ]);
+    if (!headingBox || !rewardBox) throw new Error('Heading or toggle not laid out');
+    const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
+    expect(Math.abs(middle(rewardBox) - middle(headingBox))).toBeLessThan(2);
+    // The heading's box spans the row; its words end well before the toggle.
+    const headingTextRight = await champHeading.evaluate((heading) => {
+      const range = document.createRange();
+      range.selectNodeContents(heading);
+      return range.getBoundingClientRect().right;
+    });
+    expect(rewardBox.x).toBeGreaterThan(headingTextRight);
+
+    // Down at the Toilet Bowl, it is pinned clear of the site header and still works.
+    await page.getByRole('heading', { name: 'Toilet Bowl', exact: true }).scrollIntoViewIfNeeded();
+    await expect(champHeading).not.toBeInViewport();
+    await expect(reward).toBeInViewport();
+    const siteHeader = await page.getByRole('banner').boundingBox();
+    const pinned = await reward.boundingBox();
+    if (!siteHeader || !pinned) throw new Error('Header or toggle not laid out');
+    expect(pinned.y).toBeGreaterThanOrEqual(siteHeader.y + siteHeader.height);
+
+    const scrolled = await page.evaluate(() => window.scrollY);
+    await reward.click();
+    await expect(reward).toHaveClass(/btn-primary/);
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+  });
+
   test('opens on Live once the regular season is final', async ({ page }) => {
     await routeSleeper(page, mockSleeperRostersAfter(14));
     await page.goto('/beta/grundle-bowl');

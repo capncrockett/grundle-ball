@@ -236,14 +236,6 @@ export default function PlayoffsLivePage() {
         {/* controls */}
         {live && (
           <div className="flex flex-wrap items-center gap-3">
-            {/* mode toggle */}
-            <BracketModeToggle
-              mode={mode}
-              onModeChange={(nextMode) => {
-                setMode(nextMode);
-              }}
-            />
-
             {/* team selector */}
             <TeamSelector
               teams={teams}
@@ -352,6 +344,7 @@ export default function PlayoffsLivePage() {
           highlightTeamId={selectedTeamId}
           mode={mode}
           byeWeekPointsByTeamId={byeWeekPointsByTeamId}
+          controls={<BracketModeToggle mode={mode} onModeChange={setMode} />}
         />
       )}
     </div>
