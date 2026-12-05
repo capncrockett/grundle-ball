@@ -1,11 +1,11 @@
 # Architecture Overview
 
-Grundle Ball is a client-rendered React application with a small set of Node maintenance scripts. There is no runtime application server or database dependency in the deployed request path.
+Grundle Ball is a client-rendered React application with a small set of Node maintenance scripts. Its only server-side code is one Vercel function, `api/polls.ts`, which records league poll votes in a private Vercel Blob store. Every other page reads public APIs or checked-in data from the browser.
 
 ## Runtime application
 
 - `frontend/` contains the React 19 + Vite + TypeScript single-page application.
-- React Router owns client-side routes. Vercel rewrites non-`/docs/` requests to `index.html`; static constitution files under `/docs/` bypass that rewrite.
+- React Router owns client-side routes. Vercel rewrites requests to `index.html` except `/docs/` (static constitution files) and `/api/` (the polls function).
 - Pages use React hooks and local component state. No global state library is installed.
 - DaisyUI/Tailwind provide the component and layout system.
 - Vite injects the deployment branch and environment into the footer at build time; the footer also links to the public repository.
@@ -18,6 +18,7 @@ Grundle Ball is a client-rendered React application with a small set of Node mai
 - `/history` renders canonical annual draftboards and Team-specific keeper history. Completed seasons come from a checked-in snapshot; the active season is refreshed from Sleeper in the browser.
 - `/local/draft-intel` is available in local development and protected staging. It combines completed-draft patterns, Keeper-Adjusted ADP, selected mock observations, and IDP timing, and is removed from public production builds.
 - `/constitution` renders `frontend/src/content/constitution.md`; the review-draft PDF is served as a static file.
+- `/polls` and `/polls/:pollId` list league polls and take votes. Polls are checked in at `frontend/src/content/polls.json`; ballots go through `/api/polls`.
 - `/beta/grundle-bowl/*` contains the custom Champ Bowl / Keeper Bowl / Toilet Bowl proposal, with Standings, If Today, and Live views. This Beta feature has its own immutable bracket template and routing engine and must not be confused with the official playoff route.
 
 ## Data flows
@@ -119,6 +120,18 @@ Sleeper data
 
 `BRACKET_TEMPLATE` is immutable input. Callers clone and populate slots rather than mutating the shared template.
 
+### Polls
+
+```text
+frontend/src/content/polls.json (checked in, validated)
+  -> api/polls.ts: status by server clock, ballot validation
+  -> private Vercel Blob store: one file per submission
+  -> GET /api/polls?id=: each team's latest ballot (answers once closed)
+  -> polls/tally.ts: constitution section 14 thresholds and "I'm with the majority"
+```
+
+The browser never reads Blob directly. Teams are chosen on trust; the page shows which teams have voted and when. Ballots on non-production deployments are stored under `preview/`. Locally, Vite serves the same handler with a gitignored `.polls-dev/` file store. Details are in [polls.md](polls.md).
+
 ## Maintenance tooling and stored history
 
 - `backend/scripts/updateMatchupHistory.ts` is a CLI that fetches selected Sleeper weeks.
@@ -134,7 +147,8 @@ Sleeper data
 - Sleeper public APIs provide league, roster, user, matchup, draft, draft-pick, player, NFL-state, and playoff-bracket data.
 - ESPN's public NFL scoreboard endpoint provides game completion status for the Matchups page.
 - The Fantasy Footballers UDK CSV provides the local Baseline ADP snapshot. Sleeper supplies canonical player IDs and current Keeper Designations, not the ADP values used by this calculation.
-- Neither current browser flow requires a private application API key.
+- Vercel Blob stores poll ballots. The polls function signs in with the project's OIDC token; the browser never holds a storage credential.
+- No browser flow requires a private application API key.
 
 ## Configuration boundary
 

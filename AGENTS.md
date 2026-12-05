@@ -32,6 +32,8 @@ See [the development workflow](docs/agent-workflow.md) for command behavior, fix
 | Current constitution archive (2026 review draft)        | `docs/Grundle_League_Constitution_2026_REVIEW_DRAFT_v2.pdf`                                  |
 | Hosted constitution PDF (Vercel static)                 | `frontend/public/docs/Grundle_League_Constitution_2026_REVIEW_DRAFT_v2.pdf` → `/docs/...pdf` |
 | Legacy constitution archive                             | `docs/Grundle Constitution v2.docx`                                                          |
+| League polls (questions, dates; PR-reviewed)            | `frontend/src/content/polls.json`, guide in [docs/polls.md](docs/polls.md)                   |
+| Polls Vercel function (the only server-side code)       | `api/polls.ts`, tested by `backend/pollsApi.test.ts`                                         |
 
 Keep implementation details out of `CONTEXT.md`. That file is a glossary only.
 

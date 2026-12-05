@@ -14,6 +14,8 @@ const tsProjects = [
 ];
 const frontendFiles = ['**/src/**/*.{ts,tsx}'];
 const backendFiles = ['**/backend/**/*.ts'];
+// The Vercel functions in the repository root's api/ folder (not frontend/src/api).
+const functionFiles = ['api/**/*.ts'];
 
 export default defineConfig([
   globalIgnores(['dist', 'node_modules']),
@@ -38,7 +40,7 @@ export default defineConfig([
     },
   },
   {
-    files: [backendFiles],
+    files: [...backendFiles, ...functionFiles],
     ignores: ['../backend/node_modules/**'],
     extends: [js.configs.recommended, tseslint.configs.recommended],
     languageOptions: {
