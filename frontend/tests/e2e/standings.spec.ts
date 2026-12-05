@@ -83,6 +83,16 @@ test.describe('Standings page during the regular season', () => {
     await leaderBar.click();
     await expect(leaderBar).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByText(/^Top 6 /)).toBeVisible();
+
+    // The table scrolls sideways only; every row shows without a nested vertical scroll.
+    const standings = page
+      .getByRole('table')
+      .filter({ has: page.getByRole('columnheader', { name: 'Outlook', exact: true }) });
+    const scrollsVertically = await standings.evaluate((table) => {
+      const wrapper = table.parentElement;
+      return wrapper ? wrapper.scrollHeight > wrapper.clientHeight : true;
+    });
+    expect(scrollsVertically).toBe(false);
   });
 });
 

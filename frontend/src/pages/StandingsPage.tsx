@@ -543,10 +543,11 @@ export function StandingsPage() {
           {hasStandingsData && (
             <>
               {gamesRemain && <OutlookKey segments={outlookSegments} />}
-              <div className="overflow-auto overscroll-x-contain touch-pan-x touch-pan-y max-h-[70vh]">
+              {/* Scrolls sideways only; the page itself scrolls through all twelve teams. */}
+              <div className="overflow-x-auto overscroll-x-contain touch-pan-x touch-pan-y">
                 {/* Tighter cells on phones keep Seed, Team and the whole Outlook bar on screen. */}
                 <table className="table table-zebra w-full max-sm:[&_td]:px-2 max-sm:[&_th]:px-2">
-                  <thead className="sticky top-0 z-10 bg-base-200">
+                  <thead className="bg-base-200">
                     <tr>
                       <th>Seed</th>
                       <th>Team</th>
