@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useRef, type RefObject } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { SpeedInsights } from '@vercel/speed-insights/react';
 import { GrundleBowlBetaLayout } from './components/GrundleBowlBetaLayout';
@@ -20,6 +20,29 @@ const draftIntelEnabled =
   draftIntelBuildEnabled &&
   isDraftIntelHost(typeof window === 'undefined' ? undefined : window.location.hostname);
 const DraftIntelPage = draftIntelEnabled ? lazy(() => import('./pages/DraftIntelPage')) : null;
+
+/**
+ * Publishes the sticky site header's height as --site-header-height, so
+ * anything else pinned to the top of the page (table headers, a table of
+ * contents) can sit just below it.
+ */
+function useSiteHeaderHeight(headerRef: RefObject<HTMLElement | null>): void {
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+    const root = document.documentElement;
+    const publish = () => {
+      root.style.setProperty('--site-header-height', `${header.offsetHeight.toString()}px`);
+    };
+    publish();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publish);
+    observer?.observe(header);
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty('--site-header-height');
+    };
+  }, [headerRef]);
+}
 
 type NavLinkProps = {
   to: string;
@@ -59,9 +82,12 @@ const envLabel = buildInfo.vercelEnv ?? 'development';
 const repoUrl = 'https://github.com/capncrockett/grundle-ball';
 
 export default function App() {
+  const headerRef = useRef<HTMLElement>(null);
+  useSiteHeaderHeight(headerRef);
+
   return (
     <div className="min-h-screen flex flex-col bg-base-200 text-base-content">
-      <header className="navbar bg-base-100 shadow-md">
+      <header ref={headerRef} className="navbar sticky top-0 z-40 bg-base-100 shadow-md">
         <div className="navbar-start">
           <span className="btn btn-ghost normal-case text-sm sm:text-xl font-bold">
             <span className="sm:hidden">GB</span>

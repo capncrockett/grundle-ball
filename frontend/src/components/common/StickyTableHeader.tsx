@@ -6,7 +6,8 @@
 // So the copy sits outside the box, takes the real header's column widths,
 // and follows the box's horizontal scroll. The real header stays in the
 // table for screen readers and tests; the copy is aria-hidden and shows only
-// once the real one has scrolled above the window.
+// once the real one has scrolled under the sticky site header, just below
+// which it pins (--site-header-height).
 //
 // Render it just before the scrolling box, with both inside one wrapper: the
 // wrapper bounds how far the copy travels.
@@ -37,6 +38,7 @@ export function StickyTableHeader({
   scrollRef,
   tableClassName,
 }: StickyTableHeaderProps) {
+  const pinRef = useRef<HTMLDivElement>(null);
   const copyRef = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<HeaderLayout>({ widths: [], tableWidth: 0, shown: false });
   const columnKeys = columns.map((column) => column.key).join('|');
@@ -57,11 +59,13 @@ export function StickyTableHeader({
       if (!head || !row) return;
       const headRect = head.getBoundingClientRect();
       const tableRect = table.getBoundingClientRect();
+      // Where the copy pins: just below the sticky site header.
+      const pinTop = pinRef.current ? parseFloat(getComputedStyle(pinRef.current).top) || 0 : 0;
       const next: HeaderLayout = {
         widths: Array.from(row.cells, (cell) => cell.getBoundingClientRect().width),
         tableWidth: tableRect.width,
-        // From the moment the real header leaves the window until little of the table is left.
-        shown: headRect.top < 0 && tableRect.bottom > headRect.height * 2,
+        // From the moment the real header slides under the pin line until little of the table is left.
+        shown: headRect.top < pinTop && tableRect.bottom > pinTop + headRect.height * 2,
       };
       setLayout((current) => (sameLayout(current, next) ? current : next));
       followScroll();
@@ -95,7 +99,7 @@ export function StickyTableHeader({
 
   return (
     // Zero height, so it takes no room; the copy hangs over the table's top rows.
-    <div className="sticky top-0 z-20 h-0" aria-hidden="true">
+    <div ref={pinRef} className="sticky top-(--site-header-height) z-20 h-0" aria-hidden="true">
       <div
         ref={copyRef}
         data-testid="sticky-table-header"

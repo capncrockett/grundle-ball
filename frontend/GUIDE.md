@@ -335,6 +335,7 @@ Do not encode the Beta bracket's custom destinations into this path.
 - Use hard positioning only when the bracket connector/anchor geometry genuinely requires it.
 - The current selectable themes are Cupcake, Retro, Dim, and Dracula; `ThemeSelector.tsx` owns persistence.
 - The main mobile/desktop switch is Tailwind's `md:` breakpoint (768px).
+- The site header (`App.tsx`) is sticky and publishes its height as `--site-header-height`. Anything else pinned to the top of the page (the Standings header copy, the draftboard header, the constitution contents) uses `top-(--site-header-height)` or a `calc()` on it, and anchor targets use `scroll-mt-[calc(var(--site-header-height)+1rem)]`, so nothing slides under the header.
 
 ## Testing
 

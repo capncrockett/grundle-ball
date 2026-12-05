@@ -94,8 +94,10 @@ test.describe('Standings page during the regular season', () => {
     });
     expect(scrollsVertically).toBe(false);
 
-    // The header copy stays out of sight until the real header leaves the window,
-    // then pins to the top, column for column, even after a sideways scroll.
+    // The site header stays at the top of the window. The table's header copy stays
+    // out of sight until the real header slides under it, then pins just below it,
+    // column for column, even after a sideways scroll.
+    const siteHeader = page.getByRole('banner');
     const stickyHeader = page.getByTestId('sticky-table-header');
     await expect(stickyHeader).toBeHidden();
     await standings
@@ -104,8 +106,18 @@ test.describe('Standings page during the regular season', () => {
       .evaluate((row) => {
         row.scrollIntoView({ block: 'start' });
       });
+    await expect.poll(async () => (await siteHeader.boundingBox())?.y).toBe(0);
+    await expect(siteHeader.getByRole('link', { name: /standings/i })).toBeVisible();
     await expect(stickyHeader).toBeVisible();
-    await expect.poll(async () => (await stickyHeader.boundingBox())?.y).toBe(0);
+    await expect
+      .poll(async () => {
+        const [site, copy] = await Promise.all([
+          siteHeader.boundingBox(),
+          stickyHeader.boundingBox(),
+        ]);
+        return site && copy ? Math.abs(copy.y - (site.y + site.height)) < 1 : false;
+      })
+      .toBe(true);
 
     const realRecord = standings.getByRole('columnheader', { name: 'Record', exact: true });
     const copyRecord = stickyHeader.locator('th', { hasText: /^Record$/ });

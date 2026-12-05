@@ -100,7 +100,7 @@ describe('HistoryPage', () => {
     const currentBoard = screen.getByRole('region', { name: '2026 draftboard' });
     const headerScroll = currentBoard.querySelector('[data-draftboard-scroll="header"]');
     const bodyScroll = currentBoard.querySelector('[data-draftboard-scroll="body"]');
-    expect(headerScroll).toHaveClass('sticky', 'top-0', 'overflow-x-auto');
+    expect(headerScroll).toHaveClass('sticky', 'top-(--site-header-height)', 'overflow-x-auto');
     expect(bodyScroll).toHaveClass('overflow-x-auto');
     expect(currentBoard).not.toHaveClass('max-h-[68vh]');
     expect(currentBoard).not.toHaveClass('overflow-auto');

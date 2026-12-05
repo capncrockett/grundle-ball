@@ -220,7 +220,7 @@ export function DraftBoard({ season }: DraftBoardProps) {
       >
         <div
           ref={headerScrollRef}
-          className="draft-board-header-scroll sticky top-0 z-30 overflow-x-auto bg-base-300"
+          className="draft-board-header-scroll sticky top-(--site-header-height) z-30 overflow-x-auto bg-base-300"
           data-draftboard-scroll="header"
           onScroll={(event) => {
             syncHorizontalScroll(event.currentTarget, bodyScrollRef.current);
