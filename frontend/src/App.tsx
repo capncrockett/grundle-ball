@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, type RefObject } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { SpeedInsights } from '@vercel/speed-insights/react';
-import { GrundleBowlBetaLayout } from './components/GrundleBowlBetaLayout';
+import { GrundleBowlBetaLanding, GrundleBowlBetaLayout } from './components/GrundleBowlBetaLayout';
 import { ThemeSelector } from './components/ThemeSelector';
 import { ConstitutionPage } from './pages/ConstitutionPage';
 import { MatchupsPage } from './pages/MatchupsPage';
@@ -12,6 +12,7 @@ import { StandingsPage } from './pages/StandingsPage';
 import { isDraftIntelHost } from './draftIntelAccess';
 
 const HistoryPage = lazy(() => import('./pages/HistoryPage'));
+const GrundleBowlStandingsPage = lazy(() => import('./pages/GrundleBowlStandingsPage'));
 // Public but unlisted: no nav link. See frontend/src/config/league.ts SISTER_LEAGUE.
 const SisterLeaguePage = lazy(() => import('./pages/SisterLeaguePage'));
 const draftIntelBuildEnabled =
@@ -241,7 +242,27 @@ export default function App() {
           <Route path="/constitution" element={<ConstitutionPage />} />
           <Route
             path="/beta/grundle-bowl"
-            element={<Navigate to="/beta/grundle-bowl/live" replace />}
+            element={
+              <GrundleBowlBetaLayout>
+                <GrundleBowlBetaLanding />
+              </GrundleBowlBetaLayout>
+            }
+          />
+          <Route
+            path="/beta/grundle-bowl/standings"
+            element={
+              <GrundleBowlBetaLayout>
+                <Suspense
+                  fallback={
+                    <div className="flex justify-center py-16">
+                      <span className="loading loading-spinner loading-lg" />
+                    </div>
+                  }
+                >
+                  <GrundleBowlStandingsPage />
+                </Suspense>
+              </GrundleBowlBetaLayout>
+            }
           />
           <Route
             path="/beta/grundle-bowl/live"

@@ -29,12 +29,16 @@ export const segmentDetail = (segment: OutlookSegment): string =>
 // A colorblind-checked categorical set; the dark segment labels read on each.
 // Any two can sit side by side (a segment under 0.5% is not drawn), and the
 // set passes the dataviz validator for every pair, not only neighbors. No
-// fourth hue does, so the split-off last seed is a lighter step of the
-// playoff orange: same hue for a playoff spot, lighter for the last one.
-const BYE_COLOR = '#338ced';
-const PLAYOFFS_COLOR = '#e76624';
-const LAST_SEED_COLOR = '#f5b48f';
-const OUT_COLOR = '#00a888';
+// fourth hue does, so a split-off band is a lighter step of its side's hue:
+// the last playoff seed in light orange, and the upper non-playoff seeds (the
+// Grundle Bowl Beta's Toilet Round 1) in light teal.
+export const OUTLOOK_COLORS = {
+  bye: '#338ced',
+  playoffs: '#e76624',
+  lastSeed: '#f5b48f',
+  outTop: '#86dccf',
+  out: '#00a888',
+} as const;
 
 type PlayoffFormat = {
   teamCount: number;
@@ -56,12 +60,12 @@ export function playoffOutlookSegments({
 }: PlayoffFormat): OutlookSegment[] {
   const lastPlayoffs = lastSeed ? playoffTeams - 1 : playoffTeams;
   const segments: OutlookSegment[] = [
-    { key: 'bye', label: 'Bye', band: { first: 1, last: byeSeeds }, color: BYE_COLOR },
+    { key: 'bye', label: 'Bye', band: { first: 1, last: byeSeeds }, color: OUTLOOK_COLORS.bye },
     {
       key: 'playoffs',
       label: 'Playoffs',
       band: { first: byeSeeds + 1, last: lastPlayoffs },
-      color: PLAYOFFS_COLOR,
+      color: OUTLOOK_COLORS.playoffs,
     },
   ];
   if (lastSeed && playoffTeams > byeSeeds) {
@@ -70,14 +74,14 @@ export function playoffOutlookSegments({
       label: lastSeed.label,
       detail: lastSeed.detail,
       band: { first: playoffTeams, last: playoffTeams },
-      color: LAST_SEED_COLOR,
+      color: OUTLOOK_COLORS.lastSeed,
     });
   }
   segments.push({
     key: 'out',
     label: outLabel,
     band: { first: playoffTeams + 1, last: teamCount },
-    color: OUT_COLOR,
+    color: OUTLOOK_COLORS.out,
   });
   return segments.filter((segment) => segment.band.first <= segment.band.last);
 }

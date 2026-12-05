@@ -123,8 +123,9 @@ frontend/
 - `/history` shows canonical annual draftboards and Team-specific keeper history.
 - `/local/draft-intel` provides completed-draft patterns, Keeper-Adjusted ADP, mock observations, and an IDP plan. Vite includes it for local development and approved staging builds; runtime access requires localhost or the exact protected staging hostname.
 - `/constitution` renders the current Markdown constitution and links the hosted review-draft PDF.
-- `/beta/grundle-bowl` redirects to `/beta/grundle-bowl/live`.
-- `/beta/grundle-bowl/live` applies real playoff outcomes to the custom Beta bracket.
+- `/beta/grundle-bowl` opens `/beta/grundle-bowl/if-today` until Sleeper has recorded the final regular-season week, then `/beta/grundle-bowl/live`, matching the Playoffs page's default.
+- `/beta/grundle-bowl/standings` shows the current seeds under the proposal: each seed's starting spot (from `BRACKET_TEMPLATE`) and an Outlook bar split by starting spot (`bracket/outlook.ts`).
+- `/beta/grundle-bowl/live` applies real playoff outcomes to the custom Beta bracket once the regular season is final, and shows the shared not-live notice before then.
 - `/beta/grundle-bowl/if-today` seeds the custom Beta bracket from current standings.
 - Legacy `/playoffs/live` and `/playoffs/if-today` links redirect to the corresponding Beta routes.
 
@@ -160,12 +161,13 @@ Projected totals and win probability are not currently part of `LiveMatchData`. 
 
 ### Official playoffs
 
-1. Fetch users, rosters, `winners_bracket`, and `losers_bracket` from Sleeper.
+1. Fetch the league, users, rosters, `winners_bracket`, and `losers_bracket` from Sleeper.
+   The page opens on If Today until every roster's record reflects the final regular-season week (`regularSeasonFinal()` in `utils/grundleSeedRanges.ts`) or Sleeper reports a bracket result, then on Live. Before then, Sleeper's bracket only mirrors the current standings, so Live shows `PlayoffsNotLiveNotice` instead.
 2. Build the roster-to-team display map.
 3. `resolveBracketMatchups()` resolves direct participants, winner/loser placeholders, results, and placement metadata.
 4. `SleeperBracketBoard` uses the Beta boards' proven three-column sizing, vertical distribution, card geometry, and responsive SVG winner connectors while leaving Sleeper's matchup graph untouched. Loser-fed placement games remain explicit without adding crossing connector clutter.
 
-The If Today switch uses current league-specific seeds and season weekly scoring averages in `sleeperBracket/ifToday.ts`, independently of published bracket results. Seeds 1-2 receive byes; round one pairs 3 vs 6 and 4 vs 5. The Toilet Bowl includes seeds 7-12, byes for 11-12, and loser-fed paths toward 12th place, with the projected last-place team called out. Equal averages favor the better seed. Race panels share the Beta renderer and week-three gate; previews require completed games. Bubble Watch, Bye Chase, and Division Races only appear when the same schedule-aware best/worst seeds used by Standings (`utils/grundleSeedRanges.ts`) leave the race open. On the official Playoffs page, the same simulation as Standings (`utils/grundleOdds.ts`) adds playoff odds to Bubble Watch and bye odds to Bye Chase for each team the race names, shown in the panel header; the odds are omitted whenever Standings would withhold them. The Beta If Today page does not load completed scores and shows no odds. NFL state failures suppress race updates without blocking bracket views.
+The If Today switch uses current league-specific seeds and season weekly scoring averages in `sleeperBracket/ifToday.ts`, independently of published bracket results. Seeds 1-2 receive byes; round one pairs 3 vs 6 and 4 vs 5. The Toilet Bowl includes seeds 7-12, byes for 11-12, and loser-fed paths toward 12th place, with the projected last-place team called out. Equal averages favor the better seed. Race panels share the Beta renderer and week-three gate; previews require completed games. Bubble Watch, Bye Chase, and Division Races only appear when the same schedule-aware best/worst seeds used by Standings (`utils/grundleSeedRanges.ts`) leave the race open. On the official Playoffs page, the same simulation as Standings (`utils/grundleOdds.ts`) adds playoff odds to Bubble Watch and bye odds to Bye Chase for each team the race names, shown in the panel header; the odds are omitted whenever Standings would withhold them. The Beta If Today page loads the same completed scores and shows the same odds. NFL state failures suppress race updates without blocking bracket views.
 
 Do not feed official bracket data through the custom `bracket/` routing engine.
 
@@ -230,13 +232,15 @@ For an ad hoc sample, paste Sleeper draft URLs or bare IDs into "Mock Drafts to 
 
 ### Grundle Bowl Beta
 
-1. Fetch users/rosters and compute internal teams/seeds.
+1. Fetch the league, users, and rosters and compute internal teams/seeds (the league's own seeding).
 2. Start from a cloned `BRACKET_TEMPLATE`.
 3. `assignSeedsToBracketSlots()` populates initial positions.
 4. Live mode converts Sleeper playoff results with `toBracketGameOutcomes()` and applies them through `applyGameOutcomesToBracket()` plus `ROUTING_RULES`.
 5. `Bracket` renders the Champ, Keeper, and Toilet boards.
 
 `BRACKET_TEMPLATE` contains 18 slots across the three boards. Never mutate the exported template.
+
+The Beta Standings view reads each seed's starting spot from the template with `startingSpot()` and splits the Standings simulation into the proposal's starting spots with `GRUNDLE_BOWL_OUTLOOK_SEGMENTS` (Champ Bye 1-2, Champ Round 1 3-5, 6th Seed, Toilet Round 1 7-10, Toilet Bye 11-12). A unit test ties those bands to the template, so changing where seeds start means updating both.
 
 ## Beta bracket layout and routing
 
