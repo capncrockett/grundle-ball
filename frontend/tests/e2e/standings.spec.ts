@@ -38,6 +38,54 @@ const preseasonRosters: SleeperRoster[] = mockSleeperRosters.map((roster, index)
   },
 }));
 
+test.describe('Standings page during the regular season', () => {
+  test('shows an Outlook bar per team that fits on screen and opens its numbers', async ({
+    page,
+  }) => {
+    await page.route(`**/league/${LEAGUE_ID}/users**`, (route) =>
+      route.fulfill({ json: mockSleeperUsers }),
+    );
+    await page.route(`**/league/${LEAGUE_ID}/rosters**`, (route) =>
+      route.fulfill({ json: mockSleeperRosters }),
+    );
+    // Anchored so it never also matches the /users, /rosters, or /matchups sub-paths.
+    await page.route(new RegExp(`/league/${LEAGUE_ID}(\\?.*)?$`), (route) =>
+      route.fulfill({ json: mockSleeperLeague }),
+    );
+    // Thirteen scored weeks plus the final week's pairings, so the odds load.
+    await page.route(`**/league/${LEAGUE_ID}/matchups/**`, (route) => {
+      const week = Number(new URL(route.request().url()).pathname.split('/').pop());
+      const rows = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((rosterId) => ({
+        roster_id: rosterId,
+        matchup_id: Math.ceil(rosterId / 2),
+        points: week === 14 ? 0 : 140 - rosterId * 4,
+        starters: [],
+        players: [],
+      }));
+      return route.fulfill({ json: rows });
+    });
+    await page.goto('/standings');
+
+    await expect(page.getByRole('list', { name: 'Outlook key' })).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Outlook', exact: true })).toBeVisible();
+    const bars = page.getByRole('button', { name: /outlook:/ });
+    await expect(bars).toHaveCount(mockSleeperRosters.length);
+
+    // The whole leader's bar fits on screen, phones included, without scrolling the table.
+    const leaderBar = bars.first();
+    const box = await leaderBar.boundingBox();
+    const viewportWidth = await page.evaluate(() => window.innerWidth);
+    expect(box && box.x >= 0 && box.x + box.width <= viewportWidth).toBe(true);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+
+    await leaderBar.click();
+    await expect(leaderBar).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByText(/^Top 6 /)).toBeVisible();
+  });
+});
+
 test.describe('Standings page with preseason divisions', () => {
   test('shows division lineups without inventing seeds or performance stats', async ({ page }) => {
     await page.route(`**/league/${LEAGUE_ID}**`, (route) =>

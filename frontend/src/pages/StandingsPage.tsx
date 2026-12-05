@@ -17,9 +17,14 @@ import {
   loadCompletedScores,
   simulateGrundleSeason,
 } from '../utils/grundleOdds';
-import { formatOdds } from '../utils/seasonSimulation';
 import type { Team } from '../models/fantasy';
 import { TeamAvatars } from '../components/common/TeamAvatars';
+import {
+  OutlookKey,
+  OutlookSegmentList,
+  SeasonOutlookBar,
+} from '../components/common/SeasonOutlookBar';
+import { playoffOutlookSegments, playoffOutlookTotal } from '../components/common/outlookSegments';
 import { computeStandingsInsights, MIN_GAMES_FOR_INSIGHTS } from './standingsInsights';
 import { STANDINGS_GLOSSARY } from './narratives.tsx';
 import {
@@ -111,6 +116,18 @@ export function StandingsPage() {
     [teams, remainingGames, completedScores, regularSeasonWeeks],
   );
   const gamesRemain = teams.some((team) => gamesPlayed(team) < regularSeasonWeeks);
+  // Constitution section 11: seeds 1-2 get byes, 3-6 play Round 1, 7-12 enter the Toilet Bowl.
+  const outlookSegments = useMemo(
+    () =>
+      playoffOutlookSegments({
+        teamCount: teams.length,
+        playoffTeams: GRUNDLE_PLAYOFF_TEAMS,
+        byeSeeds: GRUNDLE_BYE_SEEDS,
+        outLabel: 'Toilet Bowl',
+      }),
+    [teams.length],
+  );
+  const outlookTotal = playoffOutlookTotal(GRUNDLE_PLAYOFF_TEAMS);
 
   const storedMatchups = useMemo(
     () =>
@@ -522,16 +539,21 @@ export function StandingsPage() {
           ) : null}
           {hasStandingsData && (
             <>
+              {gamesRemain && <OutlookKey segments={outlookSegments} />}
               <div className="overflow-auto overscroll-x-contain touch-pan-x touch-pan-y max-h-[70vh]">
-                <table className="table table-zebra w-full">
+                {/* Tighter cells on phones keep Seed, Team and the whole Outlook bar on screen. */}
+                <table className="table table-zebra w-full max-sm:[&_td]:px-2 max-sm:[&_th]:px-2">
                   <thead className="sticky top-0 z-10 bg-base-200">
                     <tr>
                       <th>Seed</th>
                       <th>Team</th>
+                      {gamesRemain && (
+                        <th title="Where each team's simulated finishes land. Tap a bar for the numbers.">
+                          Outlook
+                        </th>
+                      )}
                       {showDivisionColumn && <th>Division</th>}
                       <th>B/W</th>
-                      <th className="text-right">Playoffs</th>
-                      <th className="text-right">Bye</th>
                       <th>Owner</th>
                       <th>Record</th>
                       <th>Points For</th>
@@ -580,28 +602,27 @@ export function StandingsPage() {
                               </span>
                             </div>
                           </td>
+                          {gamesRemain && (
+                            <td>
+                              {outlook ? (
+                                <SeasonOutlookBar
+                                  teamName={team.teamName}
+                                  outlook={outlook}
+                                  bounds={bw}
+                                  segments={outlookSegments}
+                                  total={outlookTotal}
+                                />
+                              ) : (
+                                '-'
+                              )}
+                            </td>
+                          )}
                           {showDivisionColumn && <td>{team.divisionName ?? 'Unassigned'}</td>}
                           <td className="text-sm text-base-content/80">
                             {bw.label}
                             {bw.statCorrectionRisk && (
                               <span className="ml-1 text-[0.65rem] text-base-content/60">sc</span>
                             )}
-                          </td>
-                          <td className="text-right tabular-nums">
-                            {outlook
-                              ? formatOdds(outlook.playoffOdds, {
-                                  clinched: bw.worst <= GRUNDLE_PLAYOFF_TEAMS,
-                                  eliminated: bw.best > GRUNDLE_PLAYOFF_TEAMS,
-                                })
-                              : '-'}
-                          </td>
-                          <td className="text-right tabular-nums">
-                            {outlook
-                              ? formatOdds(outlook.byeOdds, {
-                                  clinched: bw.worst <= GRUNDLE_BYE_SEEDS,
-                                  eliminated: bw.best > GRUNDLE_BYE_SEEDS,
-                                })
-                              : '-'}
                           </td>
                           <td>
                             <div className="flex items-center gap-2">
@@ -643,10 +664,11 @@ export function StandingsPage() {
                   </ul>
                   {gamesRemain && simulation?.scheduleComplete && (
                     <p className="text-xs text-base-content/70 pt-2">
-                      <span className="font-semibold">Playoffs</span> and{' '}
-                      <span className="font-semibold">Bye</span> are the share of{' '}
-                      {simulation.runs.toLocaleString()} simulated finishes to the regular season.
-                      Each remaining game is played out with every team scoring around its own
+                      <span className="font-semibold">Outlook</span> splits{' '}
+                      {simulation.runs.toLocaleString()} simulated finishes to the regular season by
+                      where each team lands: <OutlookSegmentList segments={outlookSegments} />. Tap
+                      a bar for the exact numbers and the overall playoff odds ({outlookTotal.label}
+                      ). Each remaining game is played out with every team scoring around its own
                       season average (nudged slightly toward the league average) with its own
                       week-to-week swings, then seeded by league rules: division winners, the next
                       two records, and the points-for seed. They are estimates, not guarantees; 100%
@@ -655,8 +677,8 @@ export function StandingsPage() {
                   )}
                   {gamesRemain && !oddsPending && !simulation?.scheduleComplete && (
                     <p className="text-xs text-base-content/70 pt-2" role="status">
-                      Playoff and bye odds are unavailable because Sleeper did not return every
-                      completed score and remaining matchup.
+                      Outlook odds are unavailable because Sleeper did not return every completed
+                      score and remaining matchup.
                     </p>
                   )}
                 </div>

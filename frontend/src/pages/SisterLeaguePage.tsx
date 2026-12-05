@@ -7,10 +7,16 @@
 // remaining schedule (see sisterLeague/projections.ts).
 
 import { useMemo } from 'react';
+import {
+  OutlookKey,
+  OutlookSegmentList,
+  SeasonOutlookBar,
+} from '../components/common/SeasonOutlookBar';
+import { playoffOutlookSegments, playoffOutlookTotal } from '../components/common/outlookSegments';
 import { SisterLeagueRacePanel } from '../components/sisterLeague/SisterLeagueRacePanel';
 import sisterLeagueData from '../data/sisterLeagueSnapshot.json';
 import { computeTeamScoring, leagueMedianScore, simulateSeason } from '../sisterLeague/projections';
-import { buildSisterLeagueRaces, formatOdds } from '../sisterLeague/races';
+import { buildSisterLeagueRaces } from '../sisterLeague/races';
 import {
   computeSisterLeagueSeedRanges,
   type SisterLeagueSnapshot,
@@ -75,6 +81,17 @@ export function SisterLeaguePage({
   const seasonOver = snapshot.teams.every(
     (team) => team.wins + team.losses + team.ties >= snapshot.regularSeasonWeeks,
   );
+  const outlookSegments = useMemo(
+    () =>
+      playoffOutlookSegments({
+        teamCount: snapshot.teams.length,
+        playoffTeams: snapshot.playoffTeamCount,
+        byeSeeds: byeCount,
+        outLabel: 'Consolation',
+      }),
+    [snapshot.teams.length, snapshot.playoffTeamCount, byeCount],
+  );
+  const outlookTotal = playoffOutlookTotal(snapshot.playoffTeamCount);
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-6">
@@ -96,16 +113,24 @@ export function SisterLeaguePage({
         </div>
       )}
 
+      {!seasonOver && <OutlookKey segments={outlookSegments} />}
       <div className="overflow-auto overscroll-x-contain touch-pan-x touch-pan-y border border-base-300 rounded-lg bg-base-100">
-        <table className="table table-zebra w-full" aria-label="Standings">
+        {/* Tighter cells on phones keep Seed, Team and the whole Outlook bar on screen. */}
+        <table
+          className="table table-zebra w-full max-sm:[&_td]:px-2 max-sm:[&_th]:px-2"
+          aria-label="Standings"
+        >
           <thead>
             <tr>
               <th>Seed</th>
               <th>Team</th>
+              {!seasonOver && (
+                <th title="Where each team's simulated finishes land. Tap a bar for the numbers.">
+                  Outlook
+                </th>
+              )}
               <th>Record</th>
               <th className="text-right">PF</th>
-              <th className="text-right">Playoffs</th>
-              {byeCount > 0 && <th className="text-right">Bye</th>}
               <th className="text-center">B-W</th>
               <th />
             </tr>
@@ -119,28 +144,25 @@ export function SisterLeaguePage({
                 <tr key={team.id} className={isCutLine ? 'border-b-2 border-b-primary' : undefined}>
                   <td className="font-semibold">{team.seed}</td>
                   <td>{team.name}</td>
+                  {!seasonOver && (
+                    <td>
+                      {outlook && range ? (
+                        <SeasonOutlookBar
+                          teamName={team.name}
+                          outlook={outlook}
+                          bounds={range}
+                          segments={outlookSegments}
+                          total={outlookTotal}
+                        />
+                      ) : (
+                        '-'
+                      )}
+                    </td>
+                  )}
                   <td className="whitespace-nowrap">
                     {formatRecord(team.wins, team.losses, team.ties)}
                   </td>
                   <td className="text-right tabular-nums">{team.pointsFor.toFixed(2)}</td>
-                  <td className="text-right tabular-nums">
-                    {outlook && range
-                      ? formatOdds(outlook.playoffOdds, {
-                          clinched: range.clinched,
-                          eliminated: range.eliminated,
-                        })
-                      : '-'}
-                  </td>
-                  {byeCount > 0 && (
-                    <td className="text-right tabular-nums">
-                      {outlook && range
-                        ? formatOdds(outlook.byeOdds, {
-                            clinched: range.worst <= byeCount,
-                            eliminated: range.best > byeCount,
-                          })
-                        : '-'}
-                    </td>
-                  )}
                   <td className="text-center font-mono">{range?.label ?? '-'}</td>
                   <td>{range && <StatusBadge range={range} />}</td>
                 </tr>
@@ -205,12 +227,13 @@ export function SisterLeaguePage({
       <div className="mt-4 text-xs text-base-content/70 space-y-1">
         {!seasonOver && simulation.scheduleComplete && (
           <p>
-            <span className="font-semibold">Playoffs</span> and{' '}
-            <span className="font-semibold">Bye</span> are the share of{' '}
-            {simulation.runs.toLocaleString()} simulated finishes to the regular season. Each
-            remaining game is played out with every team scoring around its own season average
-            (nudged slightly toward the league average) with its own week-to-week swings. They are
-            estimates, not guarantees.
+            <span className="font-semibold">Outlook</span> splits {simulation.runs.toLocaleString()}{' '}
+            simulated finishes to the regular season by where each team lands:{' '}
+            <OutlookSegmentList segments={outlookSegments} />. Tap a bar for the exact numbers and
+            the overall playoff odds ({outlookTotal.label}). Each remaining game is played out with
+            every team scoring around its own season average (nudged slightly toward the league
+            average) with its own week-to-week swings. They are estimates, not guarantees; 100% and
+            0% appear only once a result is mathematically settled.
           </p>
         )}
         <p>
