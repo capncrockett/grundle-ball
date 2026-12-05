@@ -1,6 +1,6 @@
 // src/pages/StandingsPage.tsx
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { getLeague, getLeagueRosters, getLeagueUsers } from '../api/sleeper';
 import type { SleeperLeague } from '../api/sleeper';
 import { mergeRostersAndUsersToTeams, computeSeeds } from '../utils/sleeperTransforms';
@@ -24,7 +24,12 @@ import {
   OutlookSegmentList,
   SeasonOutlookBar,
 } from '../components/common/SeasonOutlookBar';
-import { playoffOutlookSegments, playoffOutlookTotal } from '../components/common/outlookSegments';
+import {
+  playoffOutlookSegments,
+  playoffOutlookTotal,
+  type OutlookSegment,
+  type OutlookTotal,
+} from '../components/common/outlookSegments';
 import { StickyTableHeader, type TableColumn } from '../components/common/StickyTableHeader';
 import { computeStandingsInsights, MIN_GAMES_FOR_INSIGHTS } from './standingsInsights';
 import { STANDINGS_GLOSSARY } from './narratives.tsx';
@@ -92,7 +97,21 @@ const groupTeamsByDivision = (teams: Team[]): DivisionRosterGroup[] => {
 // Tighter cells on phones keep Seed, Team and the whole Outlook bar on screen.
 const STANDINGS_TABLE_CLASS = 'table table-zebra w-full max-sm:[&_td]:px-2 max-sm:[&_th]:px-2';
 
-export function StandingsPage() {
+/**
+ * Another view of these standings, such as the Grundle Bowl Beta's. It changes
+ * only the words around the table and how the Outlook bars are split; the data,
+ * seeding, simulation, and columns stay the page's own.
+ */
+export type StandingsView = {
+  title: string;
+  intro: ReactNode;
+  /** Shown between the intro and the standings. */
+  lead?: ReactNode;
+  outlook: { segments: OutlookSegment[]; total: OutlookTotal };
+  tableLabel: string;
+};
+
+export function StandingsPage({ view }: { view?: StandingsView }) {
   const standingsTableRef = useRef<HTMLTableElement>(null);
   const standingsScrollRef = useRef<HTMLDivElement>(null);
   const [teams, setTeams] = useState<Team[]>([]);
@@ -125,7 +144,7 @@ export function StandingsPage() {
   // Constitution section 11: seeds 1-2 get byes, 3-6 play Round 1, 7-12 enter the
   // Toilet Bowl. Seed 6 has its own segment: it goes to the most points for among
   // the teams left after seeds 1-5, whatever their record.
-  const outlookSegments = useMemo(
+  const leagueOutlookSegments = useMemo(
     () =>
       playoffOutlookSegments({
         teamCount: teams.length,
@@ -136,7 +155,8 @@ export function StandingsPage() {
       }),
     [teams.length],
   );
-  const outlookTotal = playoffOutlookTotal(GRUNDLE_PLAYOFF_TEAMS);
+  const outlookSegments = view?.outlook.segments ?? leagueOutlookSegments;
+  const outlookTotal = view?.outlook.total ?? playoffOutlookTotal(GRUNDLE_PLAYOFF_TEAMS);
 
   const storedMatchups = useMemo(
     () =>
@@ -352,14 +372,17 @@ export function StandingsPage() {
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-6">
-      <h1 className="text-2xl font-bold mb-2">Standings</h1>
+      <h1 className="text-2xl font-bold mb-2">{view?.title ?? 'Standings'}</h1>
       <p className="text-sm text-base-content/60 mb-4">
-        {leagueSeason === null
-          ? 'Live standings and division assignments from Sleeper.'
-          : hasStandingsData
-            ? 'Live seeds derived from Sleeper rosters and records.'
-            : `${leagueSeason} preseason divisions from Sleeper. Live standings begin when Week 1 results are complete.`}
+        {view
+          ? view.intro
+          : leagueSeason === null
+            ? 'Live standings and division assignments from Sleeper.'
+            : hasStandingsData
+              ? 'Live seeds derived from Sleeper rosters and records.'
+              : `${leagueSeason} preseason divisions from Sleeper. Live standings begin when Week 1 results are complete.`}
       </p>
+      {view?.lead && <div className="mb-4">{view.lead}</div>}
 
       {isLoading && (
         <div className="flex justify-center py-10">
@@ -583,7 +606,11 @@ export function StandingsPage() {
                   ref={standingsScrollRef}
                   className="overflow-x-auto overscroll-x-contain touch-pan-x touch-pan-y"
                 >
-                  <table ref={standingsTableRef} className={STANDINGS_TABLE_CLASS}>
+                  <table
+                    ref={standingsTableRef}
+                    className={STANDINGS_TABLE_CLASS}
+                    aria-label={view?.tableLabel ?? 'Standings'}
+                  >
                     <thead className="bg-base-200">
                       <tr>
                         {standingsColumns.map((column) => (

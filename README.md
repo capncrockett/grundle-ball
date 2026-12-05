@@ -74,7 +74,7 @@ Production is hosted at <https://grundle-ball.vercel.app>. A live root check ret
 | `/constitution`                | Current in-repo constitution and review-draft PDF link                                       |
 | `/sister-league`               | Unlisted Sister League (separate ESPN league) outlook, bubble watch, and scoring             |
 | `/beta/grundle-bowl`           | Opens the Beta's If Today view until the regular season is final, then Live                  |
-| `/beta/grundle-bowl/standings` | Beta seeds, starting spots, and Outlook bars by starting spot                                |
+| `/beta/grundle-bowl/standings` | Standings under the proposal, with Outlook bars by starting spot                             |
 | `/beta/grundle-bowl/live`      | Beta custom bracket populated from playoff results once the regular season is final          |
 | `/beta/grundle-bowl/if-today`  | Beta custom bracket seeded from current standings                                            |
 

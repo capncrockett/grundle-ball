@@ -1,4 +1,4 @@
-import { GRUNDLE_BOWL_OUTLOOK_SEGMENTS, GRUNDLE_BOWL_OUTLOOK_TOTAL, startingSpot } from './outlook';
+import { GRUNDLE_BOWL_OUTLOOK_SEGMENTS, GRUNDLE_BOWL_OUTLOOK_TOTAL } from './outlook';
 import { BRACKET_TEMPLATE } from './template';
 import type { BracketRound } from './types';
 
@@ -33,17 +33,5 @@ describe('Grundle Bowl outlook segments', () => {
       label: 'Champ Bowl',
       band: { first: 1, last: 6 },
     });
-  });
-});
-
-describe('startingSpot', () => {
-  it("names each seed's first game and opponent, or its bye", () => {
-    expect(startingSpot(1)).toEqual({ label: 'Champ Bowl bye', opponentSeed: null });
-    expect(startingSpot(3)).toEqual({ label: 'Champ Round 1', opponentSeed: 6 });
-    expect(startingSpot(5)).toEqual({ label: 'Champ Round 1', opponentSeed: 4 });
-    expect(startingSpot(7)).toEqual({ label: 'Toilet Round 1', opponentSeed: 10 });
-    expect(startingSpot(9)).toEqual({ label: 'Toilet Round 1', opponentSeed: 8 });
-    expect(startingSpot(12)).toEqual({ label: 'Toilet Bowl bye', opponentSeed: null });
-    expect(startingSpot(13)).toBeNull();
   });
 });

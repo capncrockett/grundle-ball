@@ -11,8 +11,6 @@ import {
   type OutlookSegment,
   type OutlookTotal,
 } from '../components/common/outlookSegments';
-import { BRACKET_TEMPLATE } from './template';
-import type { BracketRound, BracketSlot } from './types';
 
 /**
  * The Outlook bar's segments, by starting spot. Seed 6, the points-for seed,
@@ -52,28 +50,3 @@ export const GRUNDLE_BOWL_OUTLOOK_TOTAL: OutlookTotal = {
   label: 'Champ Bowl',
   band: { first: 1, last: 6 },
 };
-
-/** Where a seed starts: its first game and opponent's seed, or a bye (no opponent). */
-export type StartingSpot = { label: string; opponentSeed: number | null };
-
-// The rounds where seeds enter the bracket. A seed placed in a Round 2 slot has a bye.
-const STARTING_ROUNDS: Partial<Record<BracketRound, string>> = {
-  champ_round_1: 'Champ Round 1',
-  champ_round_2: 'Champ Bowl bye',
-  toilet_round_1: 'Toilet Round 1',
-  toilet_round_2: 'Toilet Bowl bye',
-};
-
-/** Read from the bracket template, so it cannot drift from the Beta bracket itself. */
-export function startingSpot(
-  seed: number,
-  template: readonly BracketSlot[] = BRACKET_TEMPLATE,
-): StartingSpot | null {
-  for (const slot of template) {
-    const label = STARTING_ROUNDS[slot.round];
-    const index = slot.positions.findIndex((position) => position?.seed === seed);
-    if (!label || index === -1) continue;
-    return { label, opponentSeed: slot.positions[index === 0 ? 1 : 0]?.seed ?? null };
-  }
-  return null;
-}

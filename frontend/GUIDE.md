@@ -124,7 +124,7 @@ frontend/
 - `/local/draft-intel` provides completed-draft patterns, Keeper-Adjusted ADP, mock observations, and an IDP plan. Vite includes it for local development and approved staging builds; runtime access requires localhost or the exact protected staging hostname.
 - `/constitution` renders the current Markdown constitution and links the hosted review-draft PDF.
 - `/beta/grundle-bowl` opens `/beta/grundle-bowl/if-today` until Sleeper has recorded the final regular-season week, then `/beta/grundle-bowl/live`, matching the Playoffs page's default.
-- `/beta/grundle-bowl/standings` shows the current seeds under the proposal: each seed's starting spot (from `BRACKET_TEMPLATE`) and an Outlook bar split by starting spot (`bracket/outlook.ts`).
+- `/beta/grundle-bowl/standings` is the Standings page (`StandingsPage` with a `StandingsView`) under the proposal: what each seed plays for, and Outlook bars split by where each seed would start (`bracket/outlook.ts`).
 - `/beta/grundle-bowl/live` applies real playoff outcomes to the custom Beta bracket once the regular season is final, and shows the shared not-live notice before then.
 - `/beta/grundle-bowl/if-today` seeds the custom Beta bracket from current standings.
 - Legacy `/playoffs/live` and `/playoffs/if-today` links redirect to the corresponding Beta routes.
@@ -240,7 +240,7 @@ For an ad hoc sample, paste Sleeper draft URLs or bare IDs into "Mock Drafts to 
 
 `BRACKET_TEMPLATE` contains 18 slots across the three boards. Never mutate the exported template.
 
-The Beta Standings view reads each seed's starting spot from the template with `startingSpot()` and splits the Standings simulation into the proposal's starting spots with `GRUNDLE_BOWL_OUTLOOK_SEGMENTS` (Champ Bye 1-2, Champ Round 1 3-5, 6th Seed, Toilet Round 1 7-10, Toilet Bye 11-12). A unit test ties those bands to the template, so changing where seeds start means updating both.
+The Beta Standings view renders `StandingsPage` itself, so its data, seeding, and columns cannot drift from Standings, and splits the simulation into the proposal's starting spots with `GRUNDLE_BOWL_OUTLOOK_SEGMENTS` (Champ Bye 1-2, Champ Round 1 3-5, 6th Seed, Toilet Round 1 7-10, Toilet Bye 11-12). A unit test ties those bands to the template, so changing where seeds start means updating both.
 
 ## Beta bracket layout and routing
 

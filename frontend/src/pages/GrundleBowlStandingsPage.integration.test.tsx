@@ -43,22 +43,19 @@ const weekOf = (points: (rosterId: number) => number) =>
     })),
   );
 
-const rowFor = (teamName: string) => {
-  const row = screen
-    .getAllByRole('row')
-    .find((candidate) => within(candidate).queryByText(teamName, { exact: true }));
-  if (!(row instanceof HTMLElement)) throw new Error(`No row for ${teamName}`);
-  return row;
-};
-
-const cellInColumn = (row: HTMLElement, header: string) => {
-  const table = row.closest('table');
-  if (!table) throw new Error('Row is not in a table');
-  const index = within(table)
-    .getAllByRole('columnheader')
-    .findIndex((cell) => cell.textContent === header);
-  return within(row).getAllByRole('cell')[index];
-};
+const STANDINGS_COLUMNS = [
+  'Seed',
+  'Team',
+  'Outlook',
+  'Division',
+  'B/W',
+  'Owner',
+  'Record',
+  'Points For',
+  'Points Against',
+  'Avg PF/Week',
+  'PA/PF',
+];
 
 const outlookLabel = async (teamName: string) =>
   (
@@ -114,7 +111,7 @@ describe('GrundleBowlStandingsPage', () => {
     ).toBeInTheDocument();
   });
 
-  it("shows where each seed starts and each team's outlook by starting spot", async () => {
+  it("is the Standings table, with each team's outlook split by starting spot", async () => {
     render(<GrundleBowlStandingsPage />);
 
     const key = within(await screen.findByRole('list', { name: 'Outlook key' }));
@@ -135,29 +132,16 @@ describe('GrundleBowlStandingsPage', () => {
       'Kitchen Chubbards outlook: Champ Bye 0%, Champ Round 1 76%, 6th Seed 24%, Toilet Round 1 <1%, Toilet Bye 0%. Champ Bowl >99%.',
     );
 
-    // Starting spots come from the current seeds and the Beta bracket template.
-    const seedOf = (teamName: string) => Number(cellInColumn(rowFor(teamName), 'Seed').textContent);
-    const teamAtSeed = (seed: number) => {
-      const row = screen
-        .getAllByRole('row')
-        .find((candidate) => candidate.querySelector('td')?.textContent === String(seed));
-      if (!row) throw new Error(`No row for seed ${seed.toString()}`);
-      return row;
-    };
-    expect(cellInColumn(teamAtSeed(1), 'Starts In')).toHaveTextContent(/^Champ Bowl bye$/);
-    const seedSix = within(teamAtSeed(6)).getAllByRole('cell')[1].textContent;
-    expect(cellInColumn(teamAtSeed(3), 'Starts In')).toHaveTextContent(
-      `Champ Round 1vs #6 ${seedSix}`,
-    );
-    const seedTen = within(teamAtSeed(10)).getAllByRole('cell')[1].textContent;
-    expect(cellInColumn(teamAtSeed(7), 'Starts In')).toHaveTextContent(
-      `Toilet Round 1vs #10 ${seedTen}`,
-    );
-    expect(cellInColumn(teamAtSeed(12), 'Starts In')).toHaveTextContent(/^Toilet Bowl bye$/);
-    expect(seedOf("Big Ol' TDs")).toBeLessThanOrEqual(2);
+    // The columns are the Standings page's own.
+    const table = screen.getByRole('table', { name: 'Grundle Bowl standings' });
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((cell) => cell.textContent),
+    ).toEqual(STANDINGS_COLUMNS);
 
     expect(await screen.findByText(/simulated finishes to the regular season/i)).toHaveTextContent(
-      'by where each team would start: Champ Bye (seeds 1-2), Champ Round 1 (seeds 3-5), 6th Seed (most PF of the rest), Toilet Round 1 (seeds 7-10), or Toilet Bye (seeds 11-12).',
+      'by where each team lands: Champ Bye (seeds 1-2), Champ Round 1 (seeds 3-5), 6th Seed (most PF of the rest), Toilet Round 1 (seeds 7-10), or Toilet Bye (seeds 11-12). Tap a bar for the exact numbers and the overall playoff odds (Champ Bowl).',
     );
   });
 
@@ -165,12 +149,16 @@ describe('GrundleBowlStandingsPage', () => {
     jest.spyOn(sleeperApi, 'getLeagueRosters').mockResolvedValue(mockSleeperRostersAfter(14));
     render(<GrundleBowlStandingsPage />);
 
-    expect(await screen.findByRole('columnheader', { name: 'Starts In' })).toBeInTheDocument();
-    expect(screen.queryByRole('columnheader', { name: 'Outlook' })).not.toBeInTheDocument();
+    const table = await screen.findByRole('table', { name: 'Grundle Bowl standings' });
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((cell) => cell.textContent),
+    ).toEqual(STANDINGS_COLUMNS.filter((column) => column !== 'Outlook'));
     expect(screen.queryByRole('list', { name: 'Outlook key' })).not.toBeInTheDocument();
   });
 
-  it('waits for games before showing seeds', async () => {
+  it('shows the preseason divisions before games are played, as Standings does', async () => {
     jest.spyOn(sleeperApi, 'getLeagueRosters').mockResolvedValue(
       mockSleeperRosters.map((roster) => ({
         ...roster,
@@ -179,9 +167,8 @@ describe('GrundleBowlStandingsPage', () => {
     );
     render(<GrundleBowlStandingsPage />);
 
-    expect(
-      await screen.findByText('Seeds appear once regular-season games have been played.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByTestId('division-preseason')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'What each seed plays for' })).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
@@ -190,7 +177,7 @@ describe('GrundleBowlStandingsPage', () => {
     render(<GrundleBowlStandingsPage />);
 
     expect(
-      await screen.findByText('Failed to load the standings: Sleeper is down'),
+      await screen.findByText('Failed to load standings: Sleeper is down'),
     ).toBeInTheDocument();
   });
 });

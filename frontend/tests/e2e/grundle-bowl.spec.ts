@@ -58,9 +58,7 @@ test.describe('Grundle Bowl Beta', () => {
     await expect(page.getByTestId('playoffs-not-live')).toBeHidden();
   });
 
-  test('standings show where each seed starts and an Outlook bar per team that fits', async ({
-    page,
-  }) => {
+  test('standings match Standings, with an Outlook bar per team that fits', async ({ page }) => {
     await routeSleeper(page, mockSleeperRosters);
     await page.goto('/beta/grundle-bowl/standings');
 
@@ -68,8 +66,9 @@ test.describe('Grundle Bowl Beta', () => {
     await expect(page.getByRole('list', { name: 'Outlook key' })).toBeVisible();
     const bars = page.getByRole('button', { name: /outlook:/ });
     await expect(bars).toHaveCount(mockSleeperRosters.length);
-    await expect(page.getByRole('cell', { name: /^Champ Bowl bye$/ })).toHaveCount(2);
-    await expect(page.getByRole('cell', { name: /^Toilet Bowl bye$/ })).toHaveCount(2);
+    const table = page.getByRole('table', { name: 'Grundle Bowl standings' });
+    await expect(table.getByRole('columnheader', { name: 'B/W' })).toHaveCount(1);
+    await expect(table.getByRole('columnheader', { name: 'Starts In' })).toHaveCount(0);
 
     // The whole leader's bar fits on screen, phones included, and the page never scrolls sideways.
     const leaderBar = bars.first();
@@ -85,7 +84,6 @@ test.describe('Grundle Bowl Beta', () => {
     await expect(page.getByText(/^Champ Bowl (100%|>99%|\d+%)$/)).toBeVisible();
 
     // The header copy pins just below the site header once the real one scrolls under it.
-    const table = page.getByRole('table', { name: 'Grundle Bowl standings' });
     await table
       .getByRole('row')
       .nth(8)
