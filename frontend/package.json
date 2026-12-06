@@ -21,6 +21,7 @@
     "fetch:drafts": "ts-node --project ../backend/tsconfig.json --esm ../backend/scripts/updateDraftHistory.ts"
   },
   "dependencies": {
+    "@vercel/blob": "^2.9.0",
     "@vercel/speed-insights": "^2.0.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

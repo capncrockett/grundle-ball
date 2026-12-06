@@ -7,8 +7,7 @@ Grundle Ball is deployed as a static Vite SPA on Vercel. This document separates
 - GitHub repository: `capncrockett/grundle-ball`.
 - Application: `frontend/` React + Vite workspace; no server-side rendering.
 - Functions: `api/polls.ts` is the only Vercel function. It records league poll votes in the private Blob store `grundle-ball-blob` (see [polls.md](polls.md)).
-- Expected install command: `npm ci` from the repository root.
-- Expected build command: `npm run build -w frontend`.
+- Vercel build command (dashboard setting, confirmed from a 2026-12-06 build log): `cd frontend && npm ci && npm run build`. Run from `frontend/`, `npm ci` installs only the frontend workspace's dependencies (hoisted into the root `node_modules`); the root package's own dependencies and the backend's are not installed. Any package that `vite.config.ts` loads, or that the `api/` function imports, must therefore be a dependency of the frontend workspace. `@vercel/blob` is declared there for that reason. Local development and GitHub Actions run `npm ci` at the root, which installs everything, so they cannot catch a dependency declared in the wrong workspace; the Vercel check on the pull request does.
 - Build output: `frontend/dist`.
 - Production: `https://grundle-ball.vercel.app`.
 - Protected staging and Draft Intel target: `https://grundle-ball-staging.vercel.app`.

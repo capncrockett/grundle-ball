@@ -89,7 +89,7 @@ To audit a poll, open the Vercel project, then Storage, then the Blob store, and
 
 ## The polls function
 
-`api/polls.ts` is a Vercel function, the site's only server-side code. `vercel.json` keeps `/api/` out of the single-page-app rewrite and bundles `polls.json` with the function.
+`api/polls.ts` is a Vercel function, the site's only server-side code. `vercel.json` keeps `/api/` out of the single-page-app rewrite and bundles `polls.json` with the function. Its `@vercel/blob` dependency is declared in `frontend/package.json`, not the root, because Vercel's build installs only the frontend workspace (see [deployment.md](deployment.md)).
 
 | Request                  | Response                                                                                                                                                                                                                     |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
