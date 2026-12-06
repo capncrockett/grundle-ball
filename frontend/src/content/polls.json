@@ -1,1 +1,18 @@
-[]
+[
+  {
+    "id": "grundle-bowl-2027",
+    "title": "Grundle Bowl playoff proposal (2026 Keeper Bowl re-vote)",
+    "description": "The Keeper Bowl proposal fell one vote short in 2026 (8-4 effective tally; 9 required). This re-vote decides the playoff structure starting with the 2027 season. It does not change the 2026 playoffs.\n\nSeeding stays the same. What changes is what each seed plays for:\n\nSeeds 1-2: Bye into Champ Bowl Round 2.\n\nSeeds 3-6: Champ Round 1. Winners advance; losers drop into the Keeper Bowl instead of going home.\n\nSeeds 7-10: Toilet Round 1. Winners climb into the Keeper Bowl; losers stay in the Toilet Bowl.\n\nSeeds 11-12: Bye in the Toilet Bowl.\n\nThe Keeper Bowl champion finishes 5th and earns one extra keeper next season.\n\nSee the full bracket and where every team would land today under Grundle Bowl (Beta) in the header.",
+    "opensAt": "2027-01-05T09:00:00-08:00",
+    "closesAt": "2027-01-12T21:00:00-08:00",
+    "questions": [
+      {
+        "id": "adopt",
+        "type": "yes-no",
+        "prompt": "Adopt the Grundle Bowl playoff structure starting with the 2027 season?",
+        "threshold": "three-quarters",
+        "withMajority": true
+      }
+    ]
+  }
+]
