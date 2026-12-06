@@ -23,7 +23,7 @@ const routes = [
 
 test.describe('Happy path smoke', () => {
   test.beforeAll(({}, workerInfo) => {
-    const baseURL = workerInfo.project.use?.baseURL ?? 'undefined';
+    const baseURL = workerInfo.project.use.baseURL ?? 'undefined';
     console.log(`[e2e] Using baseURL: ${baseURL}`);
   });
 
@@ -152,7 +152,7 @@ test.describe('Happy path smoke', () => {
       }),
     );
     await page.route('**/apis/site/v2/sports/football/nfl/scoreboard**', (route) =>
-      route.fulfill({ status: 500, statusText: 'Internal Server Error' }),
+      route.fulfill({ status: 500 }),
     );
 
     await page.goto('/matchups');

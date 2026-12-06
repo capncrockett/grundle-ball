@@ -77,7 +77,7 @@ const startProductionServer = async (): Promise<string> => {
 };
 
 test.beforeAll(async ({}, workerInfo) => {
-  const configuredBaseURL = String(workerInfo.project.use.baseURL ?? '');
+  const configuredBaseURL = workerInfo.project.use.baseURL ?? '';
   const configuredHost = configuredBaseURL ? new URL(configuredBaseURL).hostname : '';
   productionOrigin =
     configuredHost === 'localhost' || configuredHost === '127.0.0.1'

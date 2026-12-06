@@ -33,7 +33,7 @@ npm run dev -w frontend
 
 The development server defaults to `http://localhost:5173`.
 
-`npm install` also activates the repository's Husky hooks. Before each commit, lint-staged runs Prettier on supported staged text files and stages the formatted result without touching unrelated unstaged files.
+`npm install` also activates the repository's Husky hooks. Before each commit, lint-staged runs Prettier on supported staged text files and stages the formatted result without touching unrelated unstaged files. The hook then runs `npm run lint` and `npm run typecheck` (about 20 seconds) and blocks the commit if either fails. Lint and typecheck cover the app, its tests (Jest and Playwright), the frontend dev scripts and tool configs, the backend, and the `api/` function.
 
 ## Quality checks
 

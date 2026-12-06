@@ -122,7 +122,7 @@ Most smoke checks target the configured deployment and therefore exercise its cu
 ## GitHub Actions behavior
 
 - All workflows use `actions/checkout@v7`, `actions/setup-node@v7`, and Node 26.x, matching the root package engine.
-- `.github/workflows/lint.yml` runs root formatting, lint, and typechecks on pull requests, `release/**` pushes, and manual dispatch. The lint and typecheck commands cover both frontend and backend workspaces.
+- `.github/workflows/lint.yml` runs root formatting, lint, and typechecks on pull requests, `release/**` pushes, and manual dispatch. The lint and typecheck commands cover both workspaces: the frontend app and Jest tests, the Playwright specs (`tsconfig.e2e.json`), the frontend scripts and tool configs, the backend, and the `api/` function. The pre-commit hook runs the same lint and typecheck.
 - The lint workflow also runs `repo:check` for root package/lockfile consistency and the repository's ASCII dash convention. Both repository and documentation checks include new, non-ignored files before staging.
 - `.github/workflows/test.yml` runs the frontend Jest CI suite, backend matchup-history store tests, and the production Vite build on pull requests, `release/**` pushes, and manual dispatch.
 - The test workflow also runs the Node repository-tooling tests.

@@ -1,1 +1,5 @@
+# Format staged files, then refuse the commit unless the whole tree lints and
+# typechecks: a change to one file can break the types of another.
 npx lint-staged
+npm run lint
+npm run typecheck
