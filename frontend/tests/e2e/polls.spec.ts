@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { LEAGUE_ID } from '../../src/config/league';
-import type { PollDetailResponse, VoteRequest } from '../../src/polls/types';
+import type { PollDetailResponse, PollsResponse, VoteRequest } from '../../src/polls/types';
 import {
   mockClosedPollDetail,
   mockOpenPoll,
@@ -50,6 +50,17 @@ async function routePolls(page: Page) {
 }
 
 test.describe('Polls', () => {
+  test('the polls function answers on this deployment', async ({ page }) => {
+    // Not mocked: on a Vercel deployment this reaches the function and its Blob store.
+    // page.request carries the page's cookies, including a protected deployment's bypass.
+    const response = await page.request.get('/api/polls');
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toContain('application/json');
+    const body = (await response.json()) as PollsResponse;
+    expect(Array.isArray(body.polls)).toBe(true);
+    expect(Number.isNaN(Date.parse(body.now))).toBe(false);
+  });
+
   test('a manager finds an open poll from the header and votes', async ({ page }) => {
     const posted = await routePolls(page);
     await page.goto('/standings');

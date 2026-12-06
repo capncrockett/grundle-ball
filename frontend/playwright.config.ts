@@ -10,9 +10,14 @@ dotenv.config({ path: path.resolve(process.cwd(), '.env'), quiet: true });
 const baseURL = process.env.E2E_BASE_URL ?? 'https://grundle-ball-staging.vercel.app';
 const isLocalRun = /^http:\/\/(localhost|127\.0\.0\.1):5173\/?$/.test(baseURL);
 const frontendRoot = path.dirname(fileURLToPath(import.meta.url));
+// A protected Vercel deployment is opened with Vercel's bypass cookie, which
+// vercel-bypass.setup.ts gets once from the secret; see that file.
+const usesVercelBypass = !isLocalRun && Boolean(process.env.VERCEL_AUTOMATION_BYPASS_SECRET);
+const vercelBypassState = path.join(frontendRoot, 'playwright/.auth/vercel-bypass.json');
 
 export default defineConfig({
   testDir: './tests/e2e',
+  globalSetup: usesVercelBypass ? './tests/e2e/vercel-bypass.setup.ts' : undefined,
   webServer: isLocalRun
     ? {
         command: 'npm run dev -- --host 127.0.0.1',
@@ -34,12 +39,7 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
     actionTimeout: 10_000,
-    extraHTTPHeaders: process.env.VERCEL_AUTOMATION_BYPASS_SECRET
-      ? {
-          'x-vercel-protection-bypass': process.env.VERCEL_AUTOMATION_BYPASS_SECRET,
-          'x-vercel-set-bypass-cookie': 'true',
-        }
-      : undefined,
+    storageState: usesVercelBypass ? vercelBypassState : undefined,
   },
   projects: [
     {

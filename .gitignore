@@ -45,3 +45,5 @@ agent-board/
 
 # Ballots saved by the local polls API during npm run dev (frontend/scripts/pollsDevApi.ts)
 .polls-dev/
+# Vercel bypass cookie saved by the Playwright setup for protected deployments
+frontend/playwright/.auth/
