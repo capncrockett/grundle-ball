@@ -16,6 +16,9 @@ concurrency:
 
 jobs:
   e2e:
+    # A name of its own: main's ruleset requires this check, and the Test
+    # workflow's browser job is also called e2e.
+    name: preview-e2e
     if: >
       github.event.deployment_status.state == 'success' &&
       github.event.deployment.environment == 'Preview' &&

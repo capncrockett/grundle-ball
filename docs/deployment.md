@@ -60,7 +60,7 @@ Classify the release and select its version using [`versioning.md`](versioning.m
 2. GitHub Actions uses Node 26.x to run formatting, root frontend/backend lint and typecheck, plus the frontend Jest suite. These checks run for pull requests and `release/**` pushes.
 3. Playwright starts and tests the checked-out app for `release/**` pushes, pull requests targeting `main`, and manual dispatches.
 4. When Vercel finishes a release branch's preview, the Preview workflow runs the browser tests against it, including the polls function and Blob store.
-5. Require the release-branch workflows, the Vercel check, and the Preview workflow to pass, then merge to `main`.
+5. Merge to `main` once the checks pass. The `Protect Main` ruleset requires `lint`, `frontend-tests`, `e2e`, `Vercel`, and `preview-e2e`, plus one approving review. Every pull request into `main` comes from a `release/**` branch, which is what Vercel previews and the Preview workflow cover; a pull request from any other branch would wait on `Vercel` and `preview-e2e` forever.
 6. Allow the configured Vercel production deployment to build.
 7. Run the Playwright smoke suite against the production URL by setting `E2E_BASE_URL` explicitly.
 8. Verify the deployment footer reports the expected branch and environment and links to the public repository.
