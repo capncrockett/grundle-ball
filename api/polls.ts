@@ -144,7 +144,6 @@ export function validatePolls(value: unknown): Poll[] {
       'opensAt',
       'closesAt',
       'teamCount',
-      'resultsWhileOpen',
       'questions',
     ]);
     if (!nonEmptyString(poll.title)) throw new Error(`${where}: title is required`);
@@ -173,9 +172,6 @@ export function validatePolls(value: unknown): Poll[] {
       throw new Error(
         `${where}: teamCount must be a whole number from 2 to ${String(MAX_ROSTER_ID)}`,
       );
-    }
-    if (poll.resultsWhileOpen !== undefined && typeof poll.resultsWhileOpen !== 'boolean') {
-      throw new Error(`${where}: resultsWhileOpen must be true or false`);
     }
     if (!Array.isArray(poll.questions) || poll.questions.length === 0) {
       throw new Error(`${where}: at least one question is required`);
@@ -422,9 +418,9 @@ export function createPollsHandler({ polls, store, now = () => new Date() }: Pol
     if (!poll) return json({ error: 'No poll by that name.' }, 404);
     const files = await store.list(poll.id);
     const state = pollStatus(poll, at, files);
-    const { status } = state;
-    const resultsVisible =
-      status === 'closed' || (status === 'open' && poll.resultsWhileOpen === true);
+    // Totals only once the poll closes: totals that change as votes come in
+    // would show how a team that just voted, voted.
+    const resultsVisible = state.status === 'closed';
     const latest = latestByTeam(countedFiles(poll, files, state));
     const body: PollDetailResponse = {
       now: at.toISOString(),

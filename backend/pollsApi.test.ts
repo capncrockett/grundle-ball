@@ -47,7 +47,6 @@ const poll: Poll = {
     },
   ],
 };
-const livePoll: Poll = { ...poll, id: 'trade-deadline', resultsWhileOpen: true };
 // No closesAt: open until a change to polls.json adds one. A 4-team league.
 const openEnded: Poll = {
   id: 'open-ended',
@@ -85,7 +84,7 @@ function memoryStore(): BallotStore & { saved: StoredBallot[]; failing: boolean 
   };
 }
 
-function setup(at: Date, polls: Poll[] = [poll, livePoll]) {
+function setup(at: Date, polls: Poll[] = [poll]) {
   const store = memoryStore();
   const clock = { at };
   const handle = createPollsHandler({ polls: () => polls, store, now: () => clock.at });
@@ -336,15 +335,17 @@ test('the detail gives a vote count, and totals once closed, but never which tea
   assert.doesNotMatch(JSON.stringify(closed), /roster|votedAt|changes/i);
 });
 
-test('a poll marked resultsWhileOpen shows the totals while open', async () => {
+test('no poll shows totals while it is open, so a new vote cannot be traced', async () => {
+  // The old opt-in for live totals is gone; a poll that asks for it is refused.
+  assert.throws(
+    () => validatePolls([{ ...poll, resultsWhileOpen: true }]),
+    /unknown field resultsWhileOpen/,
+  );
   const { vote, detail } = setup(DURING);
-  await vote({ pollId: livePoll.id, rosterId: 5, answers });
-  const open = await detail(livePoll.id);
+  await vote({ pollId: poll.id, rosterId: 5, answers });
+  const open = await detail(poll.id);
   assert.equal(open.voteCount, 1);
-  assert.deepEqual(open.results, {
-    adopt: { yes: 1, no: 0, 'with-majority': 0 },
-    'draft-day': { 'aug-22': 1, 'aug-29': 0, 'sep-5': 1 },
-  });
+  assert.equal(open.results, null);
 });
 
 test('the list gives each poll its status and how many teams voted', async () => {

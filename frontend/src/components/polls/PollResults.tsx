@@ -1,8 +1,7 @@
 // frontend/src/components/polls/PollResults.tsx
 //
-// How the league voted, question by question. Votes are anonymous, so this
-// shows totals only, never which team chose what. Shown once a poll closes,
-// or while it is open when the poll sets resultsWhileOpen.
+// How the league voted, question by question, once a poll closes. Votes are
+// anonymous, so this shows totals only, never which team chose what.
 
 import { own } from '../../polls/own';
 import { tallyChoice, tallyYesNo } from '../../polls/tally';
@@ -36,18 +35,16 @@ const DELEGATED_NOTES = {
 function QuestionResult({
   question,
   counts,
-  open,
   teamCount,
   voteCount,
 }: {
   question: PollQuestion;
   counts: PollCounts[string];
-  open: boolean;
   teamCount: number;
   voteCount: number;
 }) {
   const missing: Row = {
-    label: open ? 'Not voted yet' : 'Did not vote',
+    label: 'Did not vote',
     votes: Math.max(teamCount - voteCount, 0),
   };
 
@@ -70,11 +67,7 @@ function QuestionResult({
     ];
     return (
       <>
-        <p className="font-semibold">
-          {open
-            ? `So far ${tally.effectiveYes.toString()}-${tally.effectiveNo.toString()}; ${tally.required.toString()} needed to pass`
-            : tally.summary}
-        </p>
+        <p className="font-semibold">{tally.summary}</p>
         <ResultRows rows={rows} />
       </>
     );
@@ -102,7 +95,7 @@ export function PollResults({ poll, results, voteCount }: PollResultsProps) {
   return (
     <section aria-labelledby="poll-results" className="space-y-3">
       <h2 id="poll-results" className="text-lg font-semibold">
-        {poll.status === 'open' ? 'Votes so far' : 'Results'}
+        Results
       </h2>
       {poll.questions.map((question) => (
         <div key={question.id} className="card bg-base-100 border border-base-300">
@@ -111,7 +104,6 @@ export function PollResults({ poll, results, voteCount }: PollResultsProps) {
             <QuestionResult
               question={question}
               counts={own(results, question.id) ?? {}}
-              open={poll.status === 'open'}
               teamCount={poll.teamCount}
               voteCount={voteCount}
             />

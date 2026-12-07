@@ -8,7 +8,7 @@
 - Votes are anonymous. The site never shows which teams have voted or how any team voted: a poll shows only how many teams have voted, and once it closes, the total for each answer. The polls function enforces this, so the counts and totals are all `/api/polls` ever returns about votes.
 - The browser that cast a vote remembers it (in its local storage, never sent anywhere), so a manager sees their own vote and team on that device and can change it there. The browser also offers the same team first in the next poll.
 - A team can vote again until the poll closes. Its latest ballot counts. Every earlier ballot stays in storage, so the record of who voted what, and when, is never overwritten. That record is the Commissioner's, in the Blob store (see [Where votes live](#where-votes-live)); with no public voter list, it is also the only check on a vote cast under the wrong team.
-- A poll can set `resultsWhileOpen` to show the running totals while it is open, as a Sleeper poll does. Otherwise totals appear once it closes.
+- Totals appear only once a poll closes. A poll never shows running totals: watching them change right after a friend votes would show how that friend voted.
 - The polls function decides whether a poll is open by its own clock, so a ballot sent before `opensAt` or after `closesAt` is refused.
 
 ### Closing a poll
@@ -70,7 +70,6 @@ Polls are checked in, so each one goes through a pull request like a constitutio
 | `opensAt`               | ISO 8601 with a UTC offset, such as `-08:00` for Pacific standard time.                                                                                                                                |
 | `closesAt`              | Optional, same format, later than `opensAt`. The poll closes then if every team has not voted first. Omit it to keep the poll open until every team has voted ([Closing a poll](#closing-a-poll)).     |
 | `teamCount`             | Required: the teams in the league (Sleeper's `total_rosters`, 12 today). Sleeper numbers rosters 1 to this count, so ballots for any other roster are refused, and yes-no thresholds count against it. |
-| `resultsWhileOpen`      | Optional. `true` shows the answer totals while the poll is open.                                                                                                                                       |
 | `questions`             | At least one. Question ids are unique within the poll. Every question must be answered.                                                                                                                |
 | yes-no `threshold`      | `majority`, `three-quarters`, or `unanimous`.                                                                                                                                                          |
 | yes-no `withMajority`   | Optional. `true` offers "I'm with the majority".                                                                                                                                                       |

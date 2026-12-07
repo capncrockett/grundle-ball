@@ -48,8 +48,6 @@ export type Poll = {
    * for any other roster are refused, and a vote passes against this many.
    */
   teamCount: number;
-  /** Show the answer totals while the poll is open. Otherwise they show once it closes. */
-  resultsWhileOpen?: boolean;
   questions: PollQuestion[];
 };
 
@@ -85,7 +83,7 @@ export type PollDetailResponse = {
   now: string;
   poll: PollWithStatus;
   voteCount: number;
-  /** The answer totals once the poll closes (or while open with resultsWhileOpen), else null. */
+  /** The answer totals once the poll closes, else null. */
   results: PollCounts | null;
 };
 

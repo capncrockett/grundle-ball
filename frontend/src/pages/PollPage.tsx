@@ -206,7 +206,7 @@ export default function PollPage() {
               </select>
               <span className="text-xs text-base-content/60">
                 Pick your own team. Votes are anonymous: the site shows only how many teams have
-                voted, and the totals {poll.resultsWhileOpen ? 'so far' : 'once the poll closes'}.
+                voted, and the totals once the poll closes.
               </span>
             </label>
             {myVote && !recorded && (
