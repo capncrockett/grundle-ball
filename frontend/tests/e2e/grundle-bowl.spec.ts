@@ -98,46 +98,64 @@ test.describe('Grundle Bowl Beta', () => {
 
     // Measured in the page, so a transform (such as a CSS scale) counts: an
     // avatar painted past an ancestor that clips its overflow loses that edge.
-    const problems = await page.evaluate(() => {
-      const found: string[] = [];
-      for (const avatar of document.querySelectorAll('.card-compact .avatar')) {
-        const box = avatar.getBoundingClientRect();
-        const card = avatar.closest('.card-compact');
-        if (box.width === 0 || !card) continue;
-        const name = avatar.parentElement?.getAttribute('aria-label') ?? 'An avatar';
-        for (let el = avatar.parentElement; el && card.contains(el); el = el.parentElement) {
-          const { overflowX, overflowY } = getComputedStyle(el);
-          if (overflowX === 'visible' && overflowY === 'visible') continue;
-          const clip = el.getBoundingClientRect();
-          const outside = {
-            left: clip.left - box.left,
-            top: clip.top - box.top,
-            right: box.right - clip.right,
-            bottom: box.bottom - clip.bottom,
-          };
-          const cut = Object.entries(outside).filter(([, px]) => px > 0.5);
-          if (cut.length > 0) {
-            found.push(
-              `${name} is cut off on the ${cut.map(([side, px]) => `${side} by ${px.toFixed(1)}px`).join(', ')}`,
-            );
-            break;
+    const measure = () =>
+      page.evaluate(() => {
+        const found: string[] = [];
+        for (const avatar of document.querySelectorAll('.card-compact .avatar')) {
+          const box = avatar.getBoundingClientRect();
+          const card = avatar.closest('.card-compact');
+          if (box.width === 0 || !card) continue;
+          const name = avatar.parentElement?.getAttribute('aria-label') ?? 'An avatar';
+          for (let el = avatar.parentElement; el && card.contains(el); el = el.parentElement) {
+            const { overflowX, overflowY } = getComputedStyle(el);
+            if (overflowX === 'visible' && overflowY === 'visible') continue;
+            const clip = el.getBoundingClientRect();
+            const outside = {
+              left: clip.left - box.left,
+              top: clip.top - box.top,
+              right: box.right - clip.right,
+              bottom: box.bottom - clip.bottom,
+            };
+            const cut = Object.entries(outside).filter(([, px]) => px > 0.5);
+            if (cut.length > 0) {
+              found.push(
+                `${name} is cut off on the ${cut.map(([side, px]) => `${side} by ${px.toFixed(1)}px`).join(', ')}`,
+              );
+              break;
+            }
           }
         }
-      }
-      // Both faces of each flip tile: the teams, and the reward side.
-      for (const body of document.querySelectorAll<HTMLElement>('.card-compact .card-body')) {
-        if (body.getBoundingClientRect().width === 0) continue;
-        for (const el of [body, ...body.children]) {
-          if (el.scrollHeight > el.clientHeight + 1) {
-            found.push(
-              `A tile's content overflows by ${String(el.scrollHeight - el.clientHeight)}px: ${body.textContent.slice(0, 60)}`,
-            );
-            break;
+        // Both faces of each flip tile: the teams, and the reward side.
+        for (const body of document.querySelectorAll<HTMLElement>('.card-compact .card-body')) {
+          if (body.getBoundingClientRect().width === 0) continue;
+          for (const el of [body, ...body.children]) {
+            if (el.scrollHeight > el.clientHeight + 1) {
+              found.push(
+                `A tile's content overflows by ${String(el.scrollHeight - el.clientHeight)}px: ${body.textContent.slice(0, 60)}`,
+              );
+              break;
+            }
           }
         }
+        return found;
+      });
+    const problems = await measure();
+    // The reward side's text steps up at md and lg; each step's narrowest
+    // width is its tightest fit, so check those as well as this viewport's.
+    const viewport = page.viewportSize();
+    if (viewport && viewport.width >= 1024) {
+      for (const width of [768, 1024]) {
+        await page.setViewportSize({ width, height: viewport.height });
+        // BracketGrid redraws on the next frame after a resize.
+        await page.evaluate(
+          () =>
+            new Promise((resolve) => {
+              requestAnimationFrame(() => requestAnimationFrame(resolve));
+            }),
+        );
+        problems.push(...(await measure()).map((problem) => `At ${String(width)}px: ${problem}`));
       }
-      return found;
-    });
+    }
     expect(problems).toEqual([]);
   });
 
