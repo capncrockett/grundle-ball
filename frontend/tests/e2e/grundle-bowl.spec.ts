@@ -89,6 +89,60 @@ test.describe('Grundle Bowl Beta', () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
   });
 
+  test('bracket avatars sit whole inside their tiles, and the team side fits its content', async ({
+    page,
+  }) => {
+    await routeSleeper(page, mockSleeperRosters);
+    await page.goto('/beta/grundle-bowl/if-today');
+    await expect(page.locator('.card-compact .avatar').first()).toBeVisible();
+
+    // Measured in the page, so a transform (such as a CSS scale) counts: an
+    // avatar painted past an ancestor that clips its overflow loses that edge.
+    const problems = await page.evaluate(() => {
+      const found: string[] = [];
+      for (const avatar of document.querySelectorAll('.card-compact .avatar')) {
+        const box = avatar.getBoundingClientRect();
+        const card = avatar.closest('.card-compact');
+        if (box.width === 0 || !card) continue;
+        const name = avatar.parentElement?.getAttribute('aria-label') ?? 'An avatar';
+        for (let el = avatar.parentElement; el && card.contains(el); el = el.parentElement) {
+          const { overflowX, overflowY } = getComputedStyle(el);
+          if (overflowX === 'visible' && overflowY === 'visible') continue;
+          const clip = el.getBoundingClientRect();
+          const outside = {
+            left: clip.left - box.left,
+            top: clip.top - box.top,
+            right: box.right - clip.right,
+            bottom: box.bottom - clip.bottom,
+          };
+          const cut = Object.entries(outside).filter(([, px]) => px > 0.5);
+          if (cut.length > 0) {
+            found.push(
+              `${name} is cut off on the ${cut.map(([side, px]) => `${side} by ${px.toFixed(1)}px`).join(', ')}`,
+            );
+            break;
+          }
+        }
+      }
+      // The team side of each tile; its rows hold the avatars.
+      for (const body of document.querySelectorAll<HTMLElement>(
+        '.card-compact .card-body:has(> .divide-y)',
+      )) {
+        if (body.getBoundingClientRect().width === 0) continue;
+        for (const el of [body, ...body.children]) {
+          if (el.scrollHeight > el.clientHeight + 1) {
+            found.push(
+              `A tile's content overflows by ${String(el.scrollHeight - el.clientHeight)}px: ${body.textContent.slice(0, 60)}`,
+            );
+            break;
+          }
+        }
+      }
+      return found;
+    });
+    expect(problems).toEqual([]);
+  });
+
   test('opens on Live once the regular season is final', async ({ page }) => {
     await routeSleeper(page, mockSleeperRostersAfter(14));
     await page.goto('/beta/grundle-bowl');
