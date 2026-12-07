@@ -28,6 +28,7 @@ import {
 } from '../polls/deviceVote';
 import { own } from '../polls/own';
 import type { PollAnswers, PollDetailResponse } from '../polls/types';
+import { usePollRefresh } from '../polls/usePollRefresh';
 import { mergeRostersAndUsersToTeams } from '../utils/sleeperTransforms';
 
 const teamsVoted = (count: number, teamCount: number): string =>
@@ -82,6 +83,8 @@ export default function PollPage() {
     };
   }, [pollId]);
 
+  usePollRefresh(detail, refresh);
+
   if (error) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-6 space-y-4">
@@ -126,6 +129,10 @@ export default function PollPage() {
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Unknown error');
       setSubmitting(false);
+      // The poll may have closed or changed since the page loaded.
+      await refresh().catch((refreshErr: unknown) => {
+        console.error(refreshErr);
+      });
       return;
     }
     const vote = { rosterId: selectedTeam.sleeperRosterId, votedAt, answers };
@@ -251,6 +258,12 @@ export default function PollPage() {
             </div>
           </div>
         </form>
+      )}
+
+      {poll.status !== 'open' && submitError && (
+        <div className="alert alert-error" role="alert">
+          <span>Your vote was not recorded: {submitError}</span>
+        </div>
       )}
 
       {poll.status !== 'upcoming' && (

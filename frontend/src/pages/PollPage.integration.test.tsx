@@ -290,6 +290,103 @@ describe('PollPage', () => {
     ]);
   });
 
+  it('shows the ballot when an upcoming poll reaches its opening time', async () => {
+    // Opens 100ms after the server's clock; the next fetch finds it open.
+    const opensAt = new Date(Date.parse(mockPollNow) + 100).toISOString();
+    const upcoming: PollDetailResponse = {
+      ...mockOpenPollDetail,
+      poll: { ...mockOpenPoll, opensAt, status: 'upcoming' },
+    };
+    let fetches = 0;
+    renderPoll(mockOpenPoll.id, {
+      get [mockOpenPoll.id]() {
+        fetches += 1;
+        const open: PollDetailResponse = {
+          ...upcoming,
+          poll: { ...upcoming.poll, status: 'open' },
+        };
+        return fetches === 1 ? upcoming : open;
+      },
+    });
+
+    expect(await screen.findByText(/^Voting opens/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Submit vote' })).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Submit vote' }, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    expect(fetches).toBe(2);
+  });
+
+  it('shows a closed poll, and why the vote was refused, after the server refuses it', async () => {
+    let fetches = 0;
+    renderPoll(mockOpenPoll.id, {
+      get [mockOpenPoll.id]() {
+        fetches += 1;
+        return fetches === 1
+          ? mockOpenPollDetail
+          : {
+              ...mockClosedPollDetail,
+              poll: { ...mockClosedPollDetail.poll, id: mockOpenPoll.id },
+            };
+      },
+    });
+    server.use(
+      http.post('*/api/polls', () =>
+        HttpResponse.json({ error: 'This poll has closed.' }, { status: 409 }),
+      ),
+    );
+    await screen.findByRole('heading', { name: 'Keeper Bowl re-vote' });
+    selectTeam(3);
+    fireEvent.click(screen.getByRole('radio', { name: 'Yes' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'August 29' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit vote' }));
+
+    expect(await screen.findByRole('region', { name: 'Results' })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Your vote was not recorded: This poll has closed.',
+    );
+    expect(screen.queryByRole('button', { name: 'Submit vote' })).not.toBeInTheDocument();
+    expect(fetches).toBe(2);
+  });
+
+  it('refreshes when the tab comes back into view, at most every 30 seconds', async () => {
+    let fetches = 0;
+    renderPoll(mockOpenPoll.id, {
+      get [mockOpenPoll.id]() {
+        fetches += 1;
+        return { ...mockOpenPollDetail, voteCount: fetches === 1 ? 2 : 5 };
+      },
+    });
+    expect(await screen.findByText('2 of 12 teams have voted.')).toBeInTheDocument();
+
+    // Right after loading, coming back does not fetch again.
+    fireEvent.focus(window);
+    expect(fetches).toBe(1);
+
+    const later = Date.now() + 31_000;
+    jest.spyOn(Date, 'now').mockReturnValue(later);
+    fireEvent.focus(window);
+    expect(await screen.findByText('5 of 12 teams have voted.')).toBeInTheDocument();
+    expect(fetches).toBe(2);
+    jest.restoreAllMocks();
+  });
+
+  it('does not refresh a closed poll when the tab comes back', async () => {
+    let fetches = 0;
+    renderPoll(mockClosedPollDetail.poll.id, {
+      get [mockClosedPollDetail.poll.id]() {
+        fetches += 1;
+        return mockClosedPollDetail;
+      },
+    });
+    expect(await screen.findByRole('region', { name: 'Results' })).toBeInTheDocument();
+    jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 31_000);
+    fireEvent.focus(window);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(fetches).toBe(1);
+    jest.restoreAllMocks();
+  });
+
   it('says so when there is no such poll', async () => {
     renderPoll('missing', {});
     expect(
