@@ -16,6 +16,7 @@ import type { Team } from '../models/fantasy';
 import {
   STATUS_BADGES,
   STATUS_LABELS,
+  answerLabel,
   formatPollTime,
   paragraphs,
   pollWindow,
@@ -24,6 +25,7 @@ import {
   readDeviceVote,
   rememberDeviceVote,
   rememberedTeam,
+  votedBeforeClose,
   type DeviceVote,
 } from '../polls/deviceVote';
 import { own } from '../polls/own';
@@ -264,6 +266,34 @@ export default function PollPage() {
         <div className="alert alert-error" role="alert">
           <span>Your vote was not recorded: {submitError}</span>
         </div>
+      )}
+
+      {poll.status === 'closed' && myVote && (
+        <section aria-labelledby="my-vote" className="card bg-base-100 border border-base-300">
+          <div className="card-body p-4 gap-2">
+            <h2 id="my-vote" className="card-title text-lg">
+              Your vote from this device
+            </h2>
+            <p className="text-sm">
+              As {myTeam?.teamName ?? 'your team'}, {formatPollTime(myVote.votedAt)}.{' '}
+              {votedBeforeClose(poll, myVote.votedAt)
+                ? 'If your team voted again from another device before the poll closed, that vote counted instead.'
+                : 'It came in after the poll closed, so it was not counted.'}
+            </p>
+            <dl className="text-sm space-y-1">
+              {poll.questions.map((question) => (
+                <div key={question.id}>
+                  <dt className="font-medium">{question.prompt}</dt>
+                  <dd className="text-base-content/80">
+                    {(own(myVote.answers, question.id) ?? [])
+                      .map((answer) => answerLabel(question, answer))
+                      .join(', ') || 'No answer'}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
       )}
 
       {poll.status !== 'upcoming' && (

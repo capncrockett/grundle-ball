@@ -6,7 +6,7 @@
 // here leaves the device.
 
 import { own } from './own';
-import type { Poll, PollAnswers } from './types';
+import type { Poll, PollAnswers, PollWithStatus } from './types';
 
 /** The team this browser last voted as, offered first next time. */
 export const POLL_TEAM_STORAGE_KEY = 'grundle-ball:poll-team';
@@ -59,4 +59,15 @@ export function rememberDeviceVote(pollId: string, vote: DeviceVote) {
   } catch {
     // Remembering is a convenience; the vote counts without it.
   }
+}
+
+/**
+ * Whether a vote cast at votedAt (the server's time) came in before the poll
+ * closed, as the polls function counts: before closesAt, and no later than
+ * the moment the last team voted.
+ */
+export function votedBeforeClose(poll: PollWithStatus, votedAt: string): boolean {
+  const at = Date.parse(votedAt);
+  if (poll.closesAt !== undefined && at >= Date.parse(poll.closesAt)) return false;
+  return poll.closedAt === undefined || at <= Date.parse(poll.closedAt);
 }

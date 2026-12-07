@@ -8,6 +8,7 @@ import type { PollDetailResponse, VoteRequest } from '../polls/types';
 import { server } from '../test/server';
 import { renderWithRouter } from '../test/testUtils';
 import {
+  mockClosedPoll,
   mockClosedPollDetail,
   mockOpenEndedPoll,
   mockOpenPoll,
@@ -385,6 +386,55 @@ describe('PollPage', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(fetches).toBe(1);
     jest.restoreAllMocks();
+  });
+
+  it("shows this device's vote, read only, once the poll has closed", async () => {
+    window.localStorage.setItem(
+      pollVoteStorageKey(mockClosedPoll.id),
+      JSON.stringify({
+        rosterId: 7,
+        votedAt: '2026-08-05T18:00:00.000Z',
+        answers: { adopt: ['with-majority'], 'draft-weekend': ['aug-22', 'sep-5'] },
+      }),
+    );
+    renderPoll(mockClosedPoll.id, { [mockClosedPoll.id]: mockClosedPollDetail });
+
+    const mine = within(await screen.findByRole('region', { name: 'Your vote from this device' }));
+    expect(mine.getByText(/^As /)).toHaveTextContent(
+      `As ${teamName(7)}, ${formatPollTime('2026-08-05T18:00:00.000Z')}. If your team voted again from another device before the poll closed, that vote counted instead.`,
+    );
+    expect(mine.getByText("I'm with the majority")).toBeInTheDocument();
+    expect(mine.getByText('August 22, September 5')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: /your team/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /submit vote|change vote/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('says when this device voted after a poll that a PR closed retroactively', async () => {
+    window.localStorage.setItem(
+      pollVoteStorageKey(mockClosedPoll.id),
+      JSON.stringify({
+        rosterId: 7,
+        // After closesAt, 2026-08-09T04:00:00Z.
+        votedAt: '2026-08-09T05:00:00.000Z',
+        answers: { adopt: ['yes'], 'draft-weekend': ['aug-29'] },
+      }),
+    );
+    renderPoll(mockClosedPoll.id, { [mockClosedPoll.id]: mockClosedPollDetail });
+
+    const mine = within(await screen.findByRole('region', { name: 'Your vote from this device' }));
+    expect(
+      mine.getByText(/It came in after the poll closed, so it was not counted\.$/),
+    ).toBeInTheDocument();
+  });
+
+  it('shows no receipt for a closed poll this device did not vote in', async () => {
+    renderPoll(mockClosedPoll.id, { [mockClosedPoll.id]: mockClosedPollDetail });
+    expect(await screen.findByRole('region', { name: 'Results' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: 'Your vote from this device' }),
+    ).not.toBeInTheDocument();
   });
 
   it('says so when there is no such poll', async () => {
