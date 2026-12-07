@@ -73,6 +73,8 @@ export interface SleeperMatchup {
   matchup_id: number;
   points: number;
   custom_points?: number | null;
+  starters_points?: number[];
+  players_points?: Record<string, number>;
 }
 
 export interface SleeperNFLState {
@@ -154,6 +156,7 @@ export interface SleeperDraftPick {
 
 export interface SleeperPlayerProjection {
   player_id: string;
+  team?: string | null;
   stats: {
     adp_idp_1qb?: number;
     pts_half_ppr?: number;
@@ -164,6 +167,7 @@ export interface SleeperPlayerProjection {
   player?: {
     position?: string;
     team?: string;
+    injury_status?: string | null;
     [key: string]: unknown;
   };
 }
@@ -269,6 +273,7 @@ export interface SleeperPlayer {
   first_name: string;
   last_name: string;
   status?: string;
+  injury_status?: string | null;
   [key: string]: unknown;
 }
 

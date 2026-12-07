@@ -1,0 +1,85 @@
+name: Preview
+
+# Vercel reports each deployment to GitHub with its URL. Once a release
+# branch's preview deploys, run the browser tests against it, so the real
+# Vercel build, the polls function, and its Blob store are checked as well
+# as the local copy the Test workflow runs.
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-${{ github.event.deployment.sha }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    # A name of its own: main's ruleset requires this check, and the Test
+    # workflow's browser job is also called e2e.
+    name: preview-e2e
+    if: >
+      github.event.deployment_status.state == 'success' &&
+      github.event.deployment.environment == 'Preview' &&
+      github.event.deployment.creator.login == 'vercel[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      # The tests run with the bypass secret, so only run code that is the
+      # head of a release branch in this repository, never a fork's commit.
+      - name: Check the deployment is a release branch here
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ github.event.deployment.sha }}
+          URL: ${{ github.event.deployment_status.environment_url }}
+        run: |
+          if ! [[ "$URL" =~ ^https://[a-z0-9-]+\.vercel\.app/?$ ]]; then
+            echo "::error::Unexpected deployment URL: $URL"
+            exit 1
+          fi
+          branches=$(gh api "repos/$REPOSITORY/commits/$SHA/branches-where-head" --jq '.[].name')
+          if ! grep -q '^release/' <<< "$branches"; then
+            echo "::notice::$SHA is not the head of a release branch here; skipping."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Testing $URL for $(grep '^release/' <<< "$branches" | head -1) at $SHA"
+          echo "run=true" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout the deployed commit
+        if: steps.source.outputs.run == 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.deployment.sha }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        if: steps.source.outputs.run == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        if: steps.source.outputs.run == 'true'
+        run: npm ci
+
+      - name: Install Playwright browsers
+        if: steps.source.outputs.run == 'true'
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: '0'
+        run: npx playwright install --with-deps chromium webkit
+        working-directory: frontend
+
+      # The production-boundary project builds and serves its own copy, so it
+      # stays with the Test workflow.
+      - name: Run Playwright against the preview
+        if: steps.source.outputs.run == 'true'
+        env:
+          CI: '1'
+          E2E_BASE_URL: ${{ github.event.deployment_status.environment_url }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: npm run test:e2e -w frontend -- --project=chromium-desktop --project=iphone-12

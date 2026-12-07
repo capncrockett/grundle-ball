@@ -5,9 +5,9 @@ Grundle Ball is deployed as a static Vite SPA on Vercel. This document separates
 ## Repository-confirmed deployment shape
 
 - GitHub repository: `capncrockett/grundle-ball`.
-- Application: `frontend/` React + Vite workspace; no server-side rendering or runtime Node server.
-- Expected install command: `npm ci` from the repository root.
-- Expected build command: `npm run build -w frontend`.
+- Application: `frontend/` React + Vite workspace; no server-side rendering.
+- Functions: `api/polls.ts` is the only Vercel function. It records league poll votes in the private Blob store `grundle-ball-blob` (see [polls.md](polls.md)).
+- Vercel build command (dashboard setting, confirmed from a 2026-12-06 build log): `cd frontend && npm ci && npm run build`. Run from `frontend/`, `npm ci` installs only the frontend workspace's dependencies (hoisted into the root `node_modules`); the root package's own dependencies and the backend's are not installed. Any package that `vite.config.ts` loads, or that the `api/` function imports, must therefore be a dependency of the frontend workspace. `@vercel/blob` is declared there for that reason. Local development and GitHub Actions run `npm ci` at the root, which installs everything, so they cannot catch a dependency declared in the wrong workspace; the Vercel check on the pull request does.
 - Build output: `frontend/dist`.
 - Production: `https://grundle-ball.vercel.app`.
 - Protected staging and Draft Intel target: `https://grundle-ball-staging.vercel.app`.
@@ -23,7 +23,8 @@ These checks do not verify every SPA route, external API call, mobile layout, or
 
 The root `vercel.json` provides:
 
-- SPA fallback rewrites to `/index.html` for all paths except `/docs/`.
+- SPA fallback rewrites to `/index.html` for all paths except `/docs/` and `/api/`.
+- `frontend/src/content/polls.json` bundled with the polls function (`includeFiles`).
 - Direct static serving for constitution documents under `/docs/`.
 - Revalidation headers for `/` and `/index.html`.
 - Long-lived immutable caching for hashed `/assets/*` files.
@@ -33,6 +34,8 @@ The root `vercel.json` provides:
 ## Runtime services and secrets
 
 The browser makes unauthenticated requests to Sleeper and ESPN. No private application API key is required for current user-facing features.
+
+League polls need the Vercel Blob store connected to the project for Production and for Preview (Preview lets a release branch be tested end to end). Connecting the store provides `BLOB_STORE_ID`, and the function signs in with the deployment's OIDC token, so no long-lived Blob token is needed. Non-production deployments keep their ballots under `preview/` in the same store. If the store is not connected, `/polls` shows "Polls are unavailable right now" and the rest of the site is unaffected.
 
 Current environment variables are test/deployment controls rather than app configuration:
 
@@ -56,12 +59,13 @@ Classify the release and select its version using [`versioning.md`](versioning.m
 1. Branch from `main` as `release/MAJOR.MINOR.PATCH`, then set the same version in the root package and lockfile.
 2. GitHub Actions uses Node 26.x to run formatting, root frontend/backend lint and typecheck, plus the frontend Jest suite. These checks run for pull requests and `release/**` pushes.
 3. Playwright starts and tests the checked-out app for `release/**` pushes, pull requests targeting `main`, and manual dispatches.
-4. Require the release-branch workflows to pass, then merge to `main`.
-5. Allow the configured Vercel production deployment to build.
-6. Run the Playwright smoke suite against the production URL by setting `E2E_BASE_URL` explicitly.
-7. Verify the deployment footer reports the expected branch and environment and links to the public repository.
+4. When Vercel finishes a release branch's preview, the Preview workflow runs the browser tests against it, including the polls function and Blob store.
+5. Merge to `main` once the checks pass. The `Protect Main` ruleset requires `lint`, `frontend-tests`, `e2e`, `Vercel`, and `preview-e2e`, plus one approving review. Every pull request into `main` comes from a `release/**` branch, which is what Vercel previews and the Preview workflow cover; a pull request from any other branch would wait on `Vercel` and `preview-e2e` forever.
+6. Allow the configured Vercel production deployment to build.
+7. Run the Playwright smoke suite against the production URL by setting `E2E_BASE_URL` explicitly.
+8. Verify the deployment footer reports the expected branch and environment and links to the public repository.
 
-The protected staging deployment is an optional environment check, not a release gate. When `VERCEL_AUTOMATION_BYPASS_SECRET` is available, `npm run test:e2e -w frontend` exercises it before merge, including the Draft Intel route on desktop and mobile. Otherwise the required release-branch Playwright job still tests the exact commit locally.
+The Preview workflow reads `VERCEL_AUTOMATION_BYPASS_SECRET` from GitHub Actions secrets, so the secret never needs to be on a developer machine. It runs only for commits at the head of a `release/**` branch in this repository, not for forks. The protected staging deployment remains an optional manual check: with the secret set, `npm run test:e2e -w frontend` exercises it, including the Draft Intel route on desktop and mobile.
 
 The Vercel Git integration, production-branch selection, project root, install/build commands, output directory, Node version, and ignored-build command live outside this repository. Confirm them in the dashboard when changing deployment behavior; do not infer them solely from these docs.
 
@@ -122,6 +126,10 @@ Verify the cache headers from `vercel.json` are active for `/` and `/index.html`
 
 Inspect the user-visible error and network response separately for Sleeper and ESPN. The current architecture has no proxy/cache layer to absorb upstream CORS, availability, or response-shape changes.
 
+### Polls unavailable
+
+`/api/polls` returns "Polls are unavailable right now" when it cannot load `polls.json` or reach Blob. Check the function's logs in Vercel: a validation message means a bad `polls.json` edit, and an authentication error means the Blob store is not connected to that environment.
+
 ## Deferred backend
 
-The `backend/` workspace is maintenance tooling, not a deployed proxy. A hosted store, scheduled history updater, or runtime API would change this deployment shape and must be documented when implemented; the outstanding decisions are in `backend/TODO.md`.
+The `backend/` workspace is maintenance tooling, not a deployed proxy. The polls function is the one runtime API; any further hosted store, scheduled history updater, or runtime API would change this deployment shape and must be documented when implemented. The outstanding history-storage decisions are in `backend/TODO.md`.

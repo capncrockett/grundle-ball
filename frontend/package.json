@@ -13,14 +13,15 @@
     "test:e2e": "node ../scripts/browser-tests.mjs deployment",
     "test:e2e:local": "node ../scripts/browser-tests.mjs local",
     "test:e2e:headed": "node ../scripts/browser-tests.mjs deployment --headed",
-    "lint": "eslint src --ext .ts,.tsx",
-    "typecheck": "tsc --noEmit --project tsconfig.app.json && tsc --noEmit --project tsconfig.node.json",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit --project tsconfig.app.json && tsc --noEmit --project tsconfig.node.json && tsc --noEmit --project tsconfig.e2e.json",
     "format": "prettier . --check",
     "format:write": "prettier . --write",
     "fetch:matchups": "ts-node --project ../backend/tsconfig.json --esm ../backend/scripts/updateMatchupHistory.ts",
     "fetch:drafts": "ts-node --project ../backend/tsconfig.json --esm ../backend/scripts/updateDraftHistory.ts"
   },
   "dependencies": {
+    "@vercel/blob": "^2.9.0",
     "@vercel/speed-insights": "^2.0.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

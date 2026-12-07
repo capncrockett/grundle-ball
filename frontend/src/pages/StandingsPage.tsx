@@ -1,6 +1,6 @@
 // src/pages/StandingsPage.tsx
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { getLeague, getLeagueRosters, getLeagueUsers } from '../api/sleeper';
 import type { SleeperLeague } from '../api/sleeper';
 import { mergeRostersAndUsersToTeams, computeSeeds } from '../utils/sleeperTransforms';
@@ -19,6 +19,8 @@ import {
 } from '../utils/grundleOdds';
 import type { Team } from '../models/fantasy';
 import { TeamAvatars } from '../components/common/TeamAvatars';
+import { LiveOutlookStatus } from '../components/common/LiveOutlookStatus';
+import { useGrundleLiveWeek } from '../utils/useGrundleLiveWeek';
 import {
   OutlookKey,
   OutlookSegmentList,
@@ -126,6 +128,8 @@ export function StandingsPage({ view }: { view?: StandingsView }) {
   const [remainingGames, setRemainingGames] = useState<ScheduledGame[] | null>(null);
   const [completedScores, setCompletedScores] = useState<Map<number, number[]> | null>(null);
   const [oddsPending, setOddsPending] = useState<boolean>(true);
+  const [revision, reloadStandings] = useReducer((revision: number) => revision + 1, 0);
+  const liveWeek = useGrundleLiveWeek(league, teams, reloadStandings);
 
   // Best/worst seeds from the real remaining schedule (see grundleSeedRanges.ts).
   const seedRanges = useMemo(
@@ -138,9 +142,11 @@ export function StandingsPage({ view }: { view?: StandingsView }) {
   const simulation = useMemo(
     () =>
       teams.some((team) => gamesPlayed(team) > 0)
-        ? simulateGrundleSeason(teams, remainingGames, completedScores, regularSeasonWeeks)
+        ? simulateGrundleSeason(teams, remainingGames, completedScores, regularSeasonWeeks, {
+            liveWeek,
+          })
         : null,
-    [teams, remainingGames, completedScores, regularSeasonWeeks],
+    [teams, remainingGames, completedScores, regularSeasonWeeks, liveWeek],
   );
   const gamesRemain = teams.some((team) => gamesPlayed(team) < regularSeasonWeeks);
   // Constitution section 11: seeds 1-2 get byes, 3-6 play Round 1, 7-12 enter the
@@ -320,7 +326,7 @@ export function StandingsPage({ view }: { view?: StandingsView }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [revision]);
 
   const latestCompletedWeek = useMemo(
     () => getLatestCompletedWeek(storedMatchups),
@@ -597,6 +603,9 @@ export function StandingsPage({ view }: { view?: StandingsView }) {
           {hasStandingsData && (
             <>
               {gamesRemain && <OutlookKey segments={outlookSegments} />}
+              {gamesRemain && simulation?.scheduleComplete && liveWeek && (
+                <LiveOutlookStatus {...liveWeek} />
+              )}
               <div>
                 <StickyTableHeader
                   columns={standingsColumns}
@@ -729,11 +738,13 @@ export function StandingsPage({ view }: { view?: StandingsView }) {
                       {simulation.runs.toLocaleString()} simulated finishes to the regular season by
                       where each team lands: <OutlookSegmentList segments={outlookSegments} />. Tap
                       a bar for the exact numbers and the overall playoff odds ({outlookTotal.label}
-                      ). Each remaining game is played out with every team scoring around its own
-                      season average (nudged slightly toward the league average) with its own
-                      week-to-week swings, then seeded by league rules: division winners, the next
-                      two records, and the points-for seed. They are estimates, not guarantees; 100%
-                      and 0% appear only once a result is mathematically settled.
+                      ).{' '}
+                      {liveWeek
+                        ? 'The current week uses live scores and Sleeper player projections. Later weeks use season scoring.'
+                        : 'Remaining games use each team’s season scoring average and week-to-week swings.'}{' '}
+                      Each finish is seeded by league rules: division winners, the next two records,
+                      and the points-for seed. They are estimates, not guarantees; 100% and 0%
+                      appear only once a result is mathematically settled.
                     </p>
                   )}
                   {gamesRemain && !oddsPending && !simulation?.scheduleComplete && (

@@ -8,7 +8,7 @@ All frontend code, content, tests, and documentation must follow the root prohib
 
 ## Product boundary
 
-Grundle Ball is the Grundle League dashboard, not only a playoff visualizer. Its primary features are standings/insights, weekly matchups, the official Sleeper playoff bracket, and the league constitution.
+Grundle Ball is the Grundle League dashboard, not only a playoff visualizer. Its primary features are standings/insights, weekly matchups, the official Sleeper playoff bracket, the league constitution, and league polls for business decided outside Sleeper.
 
 The names around playoffs are intentionally distinct:
 
@@ -84,7 +84,8 @@ frontend/
 ├── src/
 │   ├── api/
 │   │   ├── sleeper.ts                 # Typed Sleeper fetch functions
-│   │   └── espn.ts                    # NFL scoreboard/game completion
+│   │   ├── espn.ts                    # NFL scoreboard/game completion
+│   │   └── polls.ts                   # The site's /api/polls function
 │   ├── bracket/                       # Grundle Bowl Beta template/routing engine
 │   │   ├── types.ts
 │   │   ├── template.ts
@@ -100,14 +101,16 @@ frontend/
 │   │   ├── GrundleBowlBetaLayout.tsx
 │   │   └── ThemeSelector.tsx
 │   ├── config/league.ts               # Shared 2026 league ID and playoff weeks
-│   ├── content/                        # Constitution Markdown + parser
+│   ├── content/                        # Constitution Markdown + parser, polls.json
 │   ├── data/                           # Checked-in history, timestamped UDK ADP, and helpers
 │   ├── draftIntel/                     # Restricted patterns, ADP, mocks, and IDP plan
 │   ├── models/fantasy.ts              # Internal team/matchup/season models
 │   ├── pages/                          # Route components and insight logic
+│   ├── polls/                          # Poll types, vote counting, and time formatting
 │   ├── sleeperBracket/                 # Official bracket resolution/types
 │   ├── test/                           # Jest setup, MSW handlers, fixtures, helpers
 │   └── utils/                          # Sleeper transforms and status/score helpers
+├── scripts/pollsDevApi.ts              # Serves /api/polls during npm run dev
 ├── tests/e2e/                          # Playwright smoke, matchup, theme specs
 ├── jest.config.ts
 ├── playwright.config.ts
@@ -123,13 +126,14 @@ frontend/
 - `/history` shows canonical annual draftboards and Team-specific keeper history.
 - `/local/draft-intel` provides completed-draft patterns, Keeper-Adjusted ADP, mock observations, and an IDP plan. Vite includes it for local development and approved staging builds; runtime access requires localhost or the exact protected staging hostname.
 - `/constitution` renders the current Markdown constitution and links the hosted review-draft PDF.
+- `/polls` lists open, upcoming, and closed league polls; `/polls/:pollId` takes a team's vote and shows how many teams have voted, then the totals once the poll closes. Votes are anonymous.
 - `/beta/grundle-bowl` opens `/beta/grundle-bowl/if-today` until Sleeper has recorded the final regular-season week, then `/beta/grundle-bowl/live`, matching the Playoffs page's default.
 - `/beta/grundle-bowl/standings` is the Standings page (`StandingsPage` with a `StandingsView`) under the proposal: what each seed plays for, Outlook bars split by where each seed would start (`bracket/outlook.ts`), and a glossary where `x` marks a Champ Bowl spot.
 - `/beta/grundle-bowl/live` applies real playoff outcomes to the custom Beta bracket once the regular season is final, and shows the shared not-live notice before then.
 - `/beta/grundle-bowl/if-today` seeds the custom Beta bracket from current standings.
 - Legacy `/playoffs/live` and `/playoffs/if-today` links redirect to the corresponding Beta routes.
 
-The shared top navigation has six public items: Standings, Playoffs, Matchups, History, Constitution, and Grundle Bowl (Beta). Local development and protected staging add Draft Intel, including its compact mobile icon.
+The shared top navigation has seven public items: Standings, Playoffs, Matchups, History, Constitution, Polls, and Grundle Bowl (Beta). Local development and protected staging add Draft Intel, including its compact mobile icon.
 
 ## Runtime data flows
 
@@ -141,7 +145,7 @@ The shared top navigation has six public items: Standings, Playoffs, Matchups, H
 4. Once completed records exist, `computeSeeds()` applies the league-specific six-team playoff seeding rules.
 5. Standings and playoff-race helpers derive displayed insights.
    Best/worst seed ranges and their clinch badges initially use conservative schedule-free bounds while Sleeper's pairings for the remaining regular-season weeks load separately. Then `utils/grundleSeedRanges.ts` hands the pairings to `utils/seedRanges.ts`, which searches every win/loss outcome of those games under the same seeding rules (ties ignored, points-for unknown). If the pairings fail to load or do not cover every remaining game, the conservative bounds remain. Optional schedule requests never delay the standings or bracket views.
-   The Outlook column also loads each completed week's Sleeper scores. `utils/grundleOdds.ts` plays out the remaining pairings 10,000 times with the Sister League's model in `utils/seasonSimulation.ts` (each team scores around its own shrunk average with its own spread) and seeds every simulated finish under the `computeSeeds()` rules, including the points-for seed. Odds are withheld, shown as `-`, unless every team has a score for each game played and the pairings cover every remaining game. Each team's `SeasonOutlookBar` (`components/common/`) splits its simulated finishes into Bye (seeds 1-2), Playoffs (3-5), 6th Seed (the points-for seed, in a lighter orange), and Toilet Bowl (7-12), sized by share; tapping it shows the exact numbers and the overall Top 6 odds. The Sister League page uses the same bar with a Consolation segment. 100% and 0% appear only when the best/worst range has settled that segment.
+   The Outlook column also loads each completed week's Sleeper scores. `utils/grundleOdds.ts` plays out the remaining pairings 10,000 times with the Sister League's model in `utils/seasonSimulation.ts` (each team scores around its own shrunk average with its own spread) and seeds every simulated finish under the `computeSeeds()` rules, including the points-for seed. Odds are withheld, shown as `-`, unless every team has a score for each game played and the pairings cover every remaining game. During the current regular-season week, the odds use Sleeper player projections scored under league settings, actual matchup scores, and the ESPN game clock. A page refreshes live inputs every 30 seconds while visible and reloads the official records after Sleeper posts the week. The historical model remains available if the live feed is incomplete. Each team's `SeasonOutlookBar` (`components/common/`) splits its simulated finishes into Bye (seeds 1-2), Playoffs (3-5), 6th Seed (the points-for seed, in a lighter orange), and Toilet Bowl (7-12), sized by share; tapping it shows the exact numbers and the overall Top 6 odds. The Sister League page uses the same bar with a Consolation segment. 100% and 0% appear only when the best/worst range has settled that segment.
    The table scrolls sideways only, at full height. `components/common/StickyTableHeader.tsx` pins a copy of its header row to the top of the window once the real one scrolls off: a header inside a sideways-scrolling box cannot stick to the page with CSS alone, so the aria-hidden copy sits outside the box, takes the real header's measured column widths, and follows its horizontal scroll. One column list renders both.
 6. The checked-in `src/data/matchupHistoryStore.json` supplies latest stored margins used by best/worst and stat-correction insight logic only when its league and season match the active Sleeper league.
 
@@ -157,7 +161,7 @@ Standings does not query SQLite or a runtime backend. The checked-in rows are ex
 
 Player metadata and ESPN completion data are optional enrichments. If either fails, retain Sleeper scores, show a warning, and render starter completion as unavailable. Obsolete week requests cannot overwrite a newer selection. Numeric zero scores display as `0.00` on both sides.
 
-Projected totals and win probability are not currently part of `LiveMatchData`. The unused projection client is tracked as future work in root `ROADMAP.md`.
+Projected totals and matchup win probability are not part of `LiveMatchData`. Standings uses the weekly projection client for its live Outlook estimates.
 
 ### Official playoffs
 
@@ -242,6 +246,15 @@ For an ad hoc sample, paste Sleeper draft URLs or bare IDs into "Mock Drafts to 
 
 The Beta Standings view renders `StandingsPage` itself, so its data, seeding, and columns cannot drift from Standings, and splits the simulation into the proposal's starting spots with `GRUNDLE_BOWL_OUTLOOK_SEGMENTS` (Champ Bye 1-2, Champ Round 1 3-5, 6th Seed, Toilet Round 1 7-10, Toilet Bye 11-12). A unit test ties those bands to the template, so changing where seeds start means updating both.
 
+### Polls
+
+1. `api/polls.ts` (a Vercel function at the repository root) loads and validates `src/content/polls.json`, and gives each poll a status: open from `opensAt` until every team has voted or `closesAt` arrives, whichever comes first.
+2. `src/api/polls.ts` fetches the list or one poll from `/api/polls`. Votes are anonymous: the function returns only how many teams have voted and, once results are visible, the total for each answer, never which team voted or how.
+3. `PollPage` loads the poll and the league's teams from Sleeper. A manager picks their team, answers, and posts the ballot; the latest ballot per team counts. `polls/deviceVote.ts` keeps the vote in that browser's `localStorage`, so its voter can see and change it there.
+4. `polls/tally.ts` turns the totals into results: yes-no questions under constitution section 14 (thresholds out of the poll's `teamCount`, "I'm with the majority") and choice questions by option.
+
+`npm run dev` serves `/api/polls` through `scripts/pollsDevApi.ts`, storing ballots in the gitignored `.polls-dev/`. See [docs/polls.md](../docs/polls.md).
+
 ## Beta bracket layout and routing
 
 `BracketGrid` combines CSS Grid for equal-width round columns with Flexbox inside each column. It:
@@ -315,6 +328,13 @@ Keep public response types in `api/sleeper.ts`, transformations in `utils/` or `
 5. Update seed, state/routing, grid/tile, and page tests as applicable.
 6. Keep the feature labeled Beta and do not imply the league adopted its rules.
 
+### Add a poll
+
+1. Add the poll to `src/content/polls.json` following the schema in [docs/polls.md](../docs/polls.md); dates need a UTC offset.
+2. Run `npm run test -w backend`, which validates the checked-in file.
+3. Check it with `npm run dev` at `/polls`. Local test votes stay in `.polls-dev/`.
+4. Once voting starts, change only wording; never a poll, question, or option id.
+
 ### Modify the official playoff view
 
 Treat Sleeper bracket nodes as the source of truth. Changes normally belong in:
@@ -351,7 +371,8 @@ The current suite includes:
 
 - Unit tests for bracket seeding, transforms, official bracket resolution, stored history, player status, insights, and constitution parsing.
 - Component tests for Beta bracket grid/tiles and matchup cards.
-- Page integration tests for Standings, Matchups, official Playoffs, both Beta views, and Constitution, including representative loading/error paths.
+- Page integration tests for Standings, Matchups, official Playoffs, both Beta views, Constitution, and Polls, including representative loading/error paths.
+- Poll counting unit tests, and backend tests for the polls function's validation, voting window, and storage.
 - History page integration tests for season switching, draftboard keeper markers, current Team designation cards, and the keeper ledger.
 - Keeper-Adjusted ADP unit tests for deterministic board mapping plus UDK ingestion and Draft Intel component coverage.
 - App routing/navigation tests and Playwright desktop/mobile smoke, preseason standings, matchup, and theme flows.

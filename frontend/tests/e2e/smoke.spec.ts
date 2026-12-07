@@ -18,11 +18,12 @@ const routes = [
   { path: '/beta/grundle-bowl/live', heading: /live playoffs/i },
   { path: '/beta/grundle-bowl/if-today', heading: /if the season ended today/i },
   { path: '/beta/grundle-bowl/standings', heading: /grundle bowl standings/i },
+  { path: '/polls', heading: /^polls$/i },
 ];
 
 test.describe('Happy path smoke', () => {
   test.beforeAll(({}, workerInfo) => {
-    const baseURL = workerInfo.project.use?.baseURL ?? 'undefined';
+    const baseURL = workerInfo.project.use.baseURL ?? 'undefined';
     console.log(`[e2e] Using baseURL: ${baseURL}`);
   });
 
@@ -80,7 +81,7 @@ test.describe('Happy path smoke', () => {
     await expect(page.getByText(/^GB$/)).toBeVisible();
     await expect(page.getByText(/^Grundle Ball$/)).toBeHidden();
     const hostname = new URL(String(testInfo.project.use.baseURL)).hostname;
-    await expect(page.locator('nav a:visible')).toHaveCount(isDraftIntelHost(hostname) ? 7 : 6);
+    await expect(page.locator('nav a:visible')).toHaveCount(isDraftIntelHost(hostname) ? 8 : 7);
     for (const width of [375, 390]) {
       await page.setViewportSize({ width, height: 844 });
       await expect(page.locator('header nav')).toBeInViewport({ ratio: 1 });
@@ -151,7 +152,7 @@ test.describe('Happy path smoke', () => {
       }),
     );
     await page.route('**/apis/site/v2/sports/football/nfl/scoreboard**', (route) =>
-      route.fulfill({ status: 500, statusText: 'Internal Server Error' }),
+      route.fulfill({ status: 500 }),
     );
 
     await page.goto('/matchups');

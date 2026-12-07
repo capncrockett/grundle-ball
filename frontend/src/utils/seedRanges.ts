@@ -24,7 +24,7 @@ export type SeedRangeTeam = {
   divisionId: number | null;
 };
 
-export type ScheduledGame = { teamA: number; teamB: number };
+export type ScheduledGame = { teamA: number; teamB: number; week?: number };
 
 export type SeedingRule =
   /** Seeds follow record alone. */

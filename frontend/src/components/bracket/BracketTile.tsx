@@ -115,7 +115,14 @@ const REWARD_TITLE_MOBILE_OVERRIDES: Partial<Record<BracketSlot['id'], string>> 
 
 const TEAM_NAME_CLASS = 'bracket-team-name font-semibold text-[0.65rem] md:text-sm leading-tight';
 const SCORE_CLASS = 'bracket-score text-[0.7rem] md:text-base font-semibold text-base-content/80';
-export const BRACKET_TILE_BODY_HEIGHT_CLASS = 'h-[125px] md:h-[146px]';
+// The desktop avatar renders at its true 40px box (mdSize="lg"), as on the
+// official bracket. A scale(1.25) on the 32px box painted past the row's
+// overflow-hidden edge and clipped the avatar's left side; the true box adds
+// to the row's height instead, so the card has the official card's height.
+export const BRACKET_TILE_BODY_HEIGHT_CLASS = 'h-[125px] md:h-[162px]';
+// The reward side's body text; see renderBack for the sizes.
+const REWARD_TEXT_CLASS =
+  'text-[0.7rem] leading-snug md:text-sm md:leading-5 xl:text-base xl:leading-6 text-base-content/70';
 
 type RewardOutcomeLine = {
   label: 'W' | 'L';
@@ -148,14 +155,14 @@ const TeamRow: FC<TeamRowProps> = ({ team, pos, mode, round, hasBye }) => {
   const renderPlaceholderRow = (label: string, options?: { invisibleAvatar?: boolean }) => {
     const invisibleAvatar = options?.invisibleAvatar ?? false;
     const avatarClassName = invisibleAvatar
-      ? 'rounded-full invisible md:scale-125 shrink-0'
-      : 'rounded-full bg-base-300/60 md:scale-125 shrink-0';
+      ? 'h-8 w-8 rounded-full invisible shrink-0 md:h-10 md:w-10'
+      : 'h-8 w-8 rounded-full bg-base-300/60 shrink-0 md:h-10 md:w-10';
 
     return (
       <div className="py-1 md:py-1.5 max-w-full overflow-hidden min-w-0">
         <div className="flex justify-between items-start gap-2 min-w-0">
           <div className="flex items-center gap-1 md:gap-2 min-w-0">
-            <div className={avatarClassName} style={{ width: 32, height: 32 }} aria-hidden />
+            <div className={avatarClassName} aria-hidden />
             {seedBadge}
           </div>
           {mode === 'score' && (
@@ -178,11 +185,7 @@ const TeamRow: FC<TeamRowProps> = ({ team, pos, mode, round, hasBye }) => {
       <div className="flex justify-between items-start gap-2 min-w-0">
         {/* Empty avatar placeholder to keep layout consistent */}
         <div className="flex items-center gap-1 md:gap-2 min-w-0">
-          <div
-            className="rounded-full invisible md:scale-125 shrink-0"
-            style={{ width: 32, height: 32 }}
-            aria-hidden
-          />
+          <div className="h-8 w-8 rounded-full invisible shrink-0 md:h-10 md:w-10" aria-hidden />
         </div>
 
         {/* Scores on the right */}
@@ -234,7 +237,8 @@ const TeamRow: FC<TeamRowProps> = ({ team, pos, mode, round, hasBye }) => {
             userDisplayName={team.ownerDisplayName}
             showUserAvatar={false}
             size="md"
-            className="shrink-0 md:scale-125"
+            mdSize="lg"
+            className="shrink-0"
           />
           {seedBadge}
         </div>
@@ -358,15 +362,25 @@ export const BracketTile: FC<BracketTileProps> = ({
       );
     })();
 
+  // On a phone the narrow tile wraps the title and the W/L lines, so the
+  // reward side tightens its spacing there to fit the shared tile height.
+  // From md up the text grows with the tile's width and sits centered in it.
+  // Each step's narrowest tile (217px at md, 302px at lg, 345px at xl) is at
+  // most about 70% full with the Mac system font, leaving room for wider
+  // fonts elsewhere; safe centering falls back to the top if text ever
+  // overflows, so the title is never cut. The Beta browser test checks the
+  // narrow ends fit and the text is centered.
   const renderBack = () => (
     <div className={cardClassName}>
       <div
-        className={`card-body gap-2 p-1 md:p-1.5 ${BRACKET_TILE_BODY_HEIGHT_CLASS} flex flex-col overflow-hidden`}
+        className={`card-body gap-1.5 md:gap-2 p-1 md:p-1.5 ${BRACKET_TILE_BODY_HEIGHT_CLASS} flex flex-col md:justify-center-safe md:text-center overflow-hidden`}
       >
-        <div className="text-sm font-bold text-base-content">{rewardTitle ?? roundLabel}</div>
-        <div className="flex-1 flex flex-col justify-between">
+        <div className="text-sm leading-tight md:text-lg md:leading-7 lg:text-xl lg:leading-7 xl:text-2xl xl:leading-8 font-bold text-base-content">
+          {rewardTitle ?? roundLabel}
+        </div>
+        <div className="flex-1 md:flex-none flex flex-col justify-between">
           {hasBye ? (
-            <div className="text-[0.7rem] text-base-content/70 leading-snug">
+            <div className={REWARD_TEXT_CLASS}>
               {(() => {
                 const byeIndex = slot.positions.findIndex((p) => p?.isBye);
                 if (slot.bracketId === 'toilet') {
@@ -378,7 +392,7 @@ export const BracketTile: FC<BracketTileProps> = ({
           ) : (
             <>
               {shouldUseRewardOutcomeLines ? (
-                <div className="mt-1 space-y-1 text-[0.7rem] text-base-content/70">
+                <div className={`mt-1 space-y-1 ${REWARD_TEXT_CLASS}`}>
                   {rewardOutcomeLines.map((line) => (
                     <div key={line.label}>
                       <span className="font-semibold text-base-content">{line.label}</span> →{' '}
@@ -388,12 +402,8 @@ export const BracketTile: FC<BracketTileProps> = ({
                 </div>
               ) : (
                 <>
-                  {slot.rewardText && (
-                    <div className="text-[0.7rem] text-base-content/70 leading-snug">
-                      {slot.rewardText}
-                    </div>
-                  )}
-                  <div className="mt-1 space-y-1 text-[0.7rem] text-base-content/70">
+                  {slot.rewardText && <div className={REWARD_TEXT_CLASS}>{slot.rewardText}</div>}
+                  <div className={`mt-1 space-y-1 ${REWARD_TEXT_CLASS}`}>
                     {winnerDest && (
                       <div>
                         <span className="font-semibold text-base-content">W</span> → {winnerDest}

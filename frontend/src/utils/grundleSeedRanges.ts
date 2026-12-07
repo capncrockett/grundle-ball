@@ -52,7 +52,9 @@ export async function loadRemainingGames(
   for (let week = completedWeeks + 1; week <= regularSeasonWeeks; week += 1) weeks.push(week);
   try {
     const byWeek = await Promise.all(weeks.map((week) => getLeagueMatchupsForWeek(leagueId, week)));
-    return byWeek.flatMap(scheduledGamesFromMatchups);
+    return byWeek.flatMap((matchups, index) =>
+      scheduledGamesFromMatchups(matchups).map((game) => ({ ...game, week: weeks[index] })),
+    );
   } catch (err) {
     console.error(err);
     return null;

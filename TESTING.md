@@ -78,7 +78,7 @@ E2E_BASE_URL=https://example.invalid npm run test:e2e -w frontend
 npm run test:e2e:headed -w frontend
 ```
 
-The Playwright config loads `.env` from the repository root and then `frontend/.env`. If a protected Vercel deployment is targeted, set `VERCEL_AUTOMATION_BYPASS_SECRET`; the config sends the corresponding Vercel bypass headers.
+The Playwright config loads `.env` from the repository root and then `frontend/.env`. If a protected Vercel deployment is targeted, `VERCEL_AUTOMATION_BYPASS_SECRET` must be set. A setup step (`tests/e2e/vercel-bypass.setup.ts`) sends it once to the deployment for Vercel's bypass cookie, which the tests then use. The cookie belongs to the deployment's host, so neither it nor the secret goes to Sleeper, ESPN, or other sites the pages call. The secret is kept as a GitHub Actions secret for the Preview workflow; keep it out of the repository.
 
 ## Current automated coverage
 
@@ -114,20 +114,22 @@ Jest uses jsdom, React Testing Library, and MSW-backed fixtures. It excludes `fr
 - `matchups.spec.ts`: mocked Sleeper/ESPN matchup data and week switching.
 - `standings.spec.ts`: mocked 2026 preseason divisions without fabricated seeds or performance claims.
 - `theme.spec.ts`: theme selection and persistence across reloads.
+- `polls.spec.ts`: mocked polls function and Sleeper teams; voting from the header link through a recorded ballot, the remembered team, a closed poll's results, and no sideways scrolling on desktop or iPhone.
 - Both Chromium desktop and the iPhone 12 device profile run for every Playwright invocation.
 
 Most smoke checks target the configured deployment and therefore exercise its current API environment. The dedicated Matchups flow and ESPN error-path smoke intercept external API calls with fixtures for deterministic assertions.
 
 ## GitHub Actions behavior
 
-- Both workflows use `actions/checkout@v7`, `actions/setup-node@v7`, and Node 26.x, matching the root package engine.
-- `.github/workflows/lint.yml` runs root formatting, lint, and typechecks on pull requests, `release/**` pushes, and manual dispatch. The lint and typecheck commands cover both frontend and backend workspaces.
+- All workflows use `actions/checkout@v7`, `actions/setup-node@v7`, and Node 26.x, matching the root package engine.
+- `.github/workflows/lint.yml` runs root formatting, lint, and typechecks on pull requests, `release/**` pushes, and manual dispatch. The lint and typecheck commands cover both workspaces: the frontend app and Jest tests, the Playwright specs (`tsconfig.e2e.json`), the frontend scripts and tool configs, the backend, and the `api/` function. The pre-commit hook runs the same lint and typecheck.
 - The lint workflow also runs `repo:check` for root package/lockfile consistency and the repository's ASCII dash convention. Both repository and documentation checks include new, non-ignored files before staging.
 - `.github/workflows/test.yml` runs the frontend Jest CI suite, backend matchup-history store tests, and the production Vite build on pull requests, `release/**` pushes, and manual dispatch.
 - The test workflow also runs the Node repository-tooling tests.
 - The Playwright job runs on pushes to `release/**`, pull requests targeting `main`, and manual dispatch. It starts the checked-out app locally and runs Chromium desktop and iPhone 12 coverage against that exact commit.
+- `.github/workflows/preview.yml` (check `preview-e2e`) runs when Vercel reports a successful Preview deployment. If the deployed commit is the head of a `release/**` branch in this repository, it runs the Chromium desktop and iPhone 12 browser tests against that preview with the `VERCEL_AUTOMATION_BYPASS_SECRET` GitHub secret. This is the only CI check of the real Vercel build and the polls function's Blob store (`polls.spec.ts` calls `/api/polls` unmocked). A failed Vercel build shows as the Vercel check instead, since there is no preview to test.
 
-For a release, require the release-branch CI run against the checked-out local application to pass before merging to `main`. Protected staging remains available as an optional environment check when `VERCEL_AUTOMATION_BYPASS_SECRET` is configured. After deployment, run the smoke suite against the production URL to verify the real deployment and external API access.
+The `Protect Main` ruleset requires `lint`, `frontend-tests`, `e2e`, `Vercel`, and `preview-e2e` to pass before a pull request merges to `main`. After deployment, run the smoke suite against the production URL to verify the real deployment and external API access.
 
 ## Known gaps
 

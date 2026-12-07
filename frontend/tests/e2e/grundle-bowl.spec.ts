@@ -89,6 +89,107 @@ test.describe('Grundle Bowl Beta', () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
   });
 
+  test('bracket avatars sit whole inside their tiles, and both sides of every tile fit', async ({
+    page,
+  }) => {
+    await routeSleeper(page, mockSleeperRosters);
+    await page.goto('/beta/grundle-bowl/if-today');
+    await expect(page.locator('.card-compact .avatar').first()).toBeVisible();
+
+    // Measured in the page, so a transform (such as a CSS scale) counts: an
+    // avatar painted past an ancestor that clips its overflow loses that edge.
+    const measure = () =>
+      page.evaluate(() => {
+        const found: string[] = [];
+        for (const avatar of document.querySelectorAll('.card-compact .avatar')) {
+          const box = avatar.getBoundingClientRect();
+          const card = avatar.closest('.card-compact');
+          if (box.width === 0 || !card) continue;
+          const name = avatar.parentElement?.getAttribute('aria-label') ?? 'An avatar';
+          for (let el = avatar.parentElement; el && card.contains(el); el = el.parentElement) {
+            const { overflowX, overflowY } = getComputedStyle(el);
+            if (overflowX === 'visible' && overflowY === 'visible') continue;
+            const clip = el.getBoundingClientRect();
+            const outside = {
+              left: clip.left - box.left,
+              top: clip.top - box.top,
+              right: box.right - clip.right,
+              bottom: box.bottom - clip.bottom,
+            };
+            const cut = Object.entries(outside).filter(([, px]) => px > 0.5);
+            if (cut.length > 0) {
+              found.push(
+                `${name} is cut off on the ${cut.map(([side, px]) => `${side} by ${px.toFixed(1)}px`).join(', ')}`,
+              );
+              break;
+            }
+          }
+        }
+        // Both faces of each flip tile: the teams, and the reward side.
+        for (const body of document.querySelectorAll<HTMLElement>('.card-compact .card-body')) {
+          if (body.getBoundingClientRect().width === 0) continue;
+          for (const el of [body, ...body.children]) {
+            if (el.scrollHeight > el.clientHeight + 1) {
+              found.push(
+                `A tile's content overflows by ${String(el.scrollHeight - el.clientHeight)}px: ${body.textContent.slice(0, 60)}`,
+              );
+              break;
+            }
+          }
+        }
+        // On desktop the reward side's text sits centered in its tile. Measured
+        // on the text itself, since its container can stretch to the edges;
+        // a line's glyphs sit a little inside its line box, hence the slack.
+        if (window.innerWidth >= 768) {
+          for (const body of document.querySelectorAll<HTMLElement>(
+            '.card-compact .card-body:has(> .flex-1:not(.divide-y))',
+          )) {
+            const box = body.getBoundingClientRect();
+            if (box.width === 0) continue;
+            let top = Infinity;
+            let bottom = -Infinity;
+            const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+              if (!node.textContent?.trim()) continue;
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              const rect = range.getBoundingClientRect();
+              if (rect.height === 0) continue;
+              top = Math.min(top, rect.top);
+              bottom = Math.max(bottom, rect.bottom);
+            }
+            const style = getComputedStyle(body);
+            const above = top - (box.top + parseFloat(style.paddingTop));
+            const below = box.bottom - parseFloat(style.paddingBottom) - bottom;
+            if (Math.abs(above - below) > 6) {
+              found.push(
+                `A reward side is off center: ${above.toFixed(1)}px above, ${below.toFixed(1)}px below: ${body.textContent.slice(0, 40)}`,
+              );
+            }
+          }
+        }
+        return found;
+      });
+    const problems = await measure();
+    // The reward side's text steps up at md and lg; each step's narrowest
+    // width is its tightest fit, so check those as well as this viewport's.
+    const viewport = page.viewportSize();
+    if (viewport && viewport.width >= 1024) {
+      for (const width of [768, 1024]) {
+        await page.setViewportSize({ width, height: viewport.height });
+        // BracketGrid redraws on the next frame after a resize.
+        await page.evaluate(
+          () =>
+            new Promise((resolve) => {
+              requestAnimationFrame(() => requestAnimationFrame(resolve));
+            }),
+        );
+        problems.push(...(await measure()).map((problem) => `At ${String(width)}px: ${problem}`));
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
   test('opens on Live once the regular season is final', async ({ page }) => {
     await routeSleeper(page, mockSleeperRostersAfter(14));
     await page.goto('/beta/grundle-bowl');

@@ -1,7 +1,14 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { StandingsPage } from './StandingsPage';
-import { mockSleeperLeague, mockSleeperRosters, mockSleeperUsers } from '../test/fixtures/sleeper';
+import {
+  mockSleeperLeague,
+  mockSleeperRosters,
+  mockSleeperRostersAfter,
+  mockSleeperUsers,
+} from '../test/fixtures/sleeper';
 import * as sleeperApi from '../api/sleeper';
+import * as espnApi from '../api/espn';
+import type { ESPNScoreboard } from '../api/espn';
 import * as matchupHistory from '../data/matchupHistory';
 import type { StoredMatchup } from '../data/matchupHistoryTypes';
 import { MIN_GAMES_FOR_INSIGHTS } from './standingsInsights';
@@ -441,6 +448,100 @@ describe('StandingsPage', () => {
       );
 
       expect(await outlookLabel('Team Twelve')).toMatch(/Top 6 (<1%|\d+%)\.$/);
+    });
+
+    it('refreshes live odds and falls back to season odds on a feed error', async () => {
+      leagueSpy.mockResolvedValue({ ...mockSleeperLeague, scoring_settings: { pass_yd: 0.04 } });
+      const liveMatchups = finalWeekMatchups.map((row) => ({
+        ...row,
+        points: row.roster_id === 6 ? 200 : 80,
+        starters: [String(row.roster_id)],
+        starters_points: [row.roster_id === 6 ? 200 : 80],
+      }));
+      const matchups = jest
+        .spyOn(sleeperApi, 'getLeagueMatchupsForWeek')
+        .mockImplementation((_, week) =>
+          Promise.resolve(week === 14 ? liveMatchups : completedWeekMatchups),
+        );
+      const scoreboard: ESPNScoreboard = {
+        season: { year: 2025 },
+        week: { number: 14 },
+        events: [
+          {
+            competitions: [
+              {
+                competitors: ['KC', 'LV'].map((abbreviation) => ({
+                  team: { abbreviation, displayName: abbreviation },
+                })),
+                status: {
+                  period: 2,
+                  clock: 0,
+                  type: { name: 'STATUS_IN_PROGRESS', state: 'in', completed: false },
+                },
+              },
+            ],
+          },
+        ],
+      };
+      const scoreboardSpy = jest.spyOn(espnApi, 'getESPNScoreboard').mockResolvedValue(scoreboard);
+      const projectionsSpy = jest.spyOn(sleeperApi, 'getPlayerProjections').mockResolvedValue(
+        liveMatchups.map(({ roster_id: id }) => ({
+          player_id: String(id),
+          team: 'KC',
+          stats: { pass_yd: 2000 },
+        })),
+      );
+      render(<StandingsPage />);
+
+      expect(await screen.findByText(/Live estimate · Week 14/)).toBeInTheDocument();
+      expect(await outlookLabel('Kitchen Chubbards')).toMatch(/Playoffs >99%/);
+      const newScore = liveMatchups.find((row) => row.roster_id === 4);
+      if (!newScore) throw new Error('Expected a Week 14 opponent');
+      newScore.points = 350;
+      newScore.starters_points = [350];
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await waitFor(async () => {
+        expect(await outlookLabel('Kitchen Chubbards')).not.toMatch(/Playoffs >99%/);
+      });
+      expect(matchups).toHaveBeenCalledWith(LEAGUE_ID, 14);
+      expect(projectionsSpy).toHaveBeenCalledTimes(1);
+
+      scoreboardSpy.mockRejectedValue(new Error('Unavailable'));
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await waitFor(() => {
+        expect(screen.queryByText(/Live estimate · Week 14/)).not.toBeInTheDocument();
+      });
+      expect(await outlookLabel('Kitchen Chubbards')).toMatch(/Playoffs 76%/);
+
+      // The score feed can settle before Sleeper updates the standings. Once the
+      // records post, the page reloads those official results and retires live odds.
+      rostersSpy.mockResolvedValue(mockSleeperRostersAfter(14));
+      const nflTeams =
+        'ARI ATL BAL BUF CAR CHI CIN CLE DAL DEN DET GB HOU IND JAX KC LAC LAR LV MIA MIN NE NO NYG NYJ PHI PIT SEA SF TB TEN WAS'.split(
+          ' ',
+        );
+      const events = Array.from({ length: 16 }, (_, index) => ({
+        competitions: [
+          {
+            competitors: nflTeams.slice(index * 2, index * 2 + 2).map((abbreviation) => ({
+              team: { abbreviation, displayName: abbreviation },
+            })),
+            status: { type: { name: 'STATUS_FINAL', state: 'post', completed: true } },
+          },
+        ],
+      }));
+      scoreboardSpy.mockResolvedValue({ ...scoreboard, events });
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await waitFor(() => {
+        expect(screen.queryByRole('columnheader', { name: 'Outlook' })).not.toBeInTheDocument();
+      });
+      expect(await screen.findByRole('table', { name: 'Standings' })).toBeInTheDocument();
     });
 
     it('withholds odds but keeps refined ranges when completed scores fail', async () => {

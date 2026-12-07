@@ -12,6 +12,8 @@ export interface ESPNCompetitor {
 export interface ESPNCompetition {
   competitors: ESPNCompetitor[];
   status: {
+    clock?: number;
+    period?: number;
     type: {
       name: string; // "STATUS_SCHEDULED", "STATUS_IN_PROGRESS", "STATUS_FINAL", etc.
       state: string; // "pre", "in", "post"
@@ -28,21 +30,26 @@ export interface ESPNEvent {
 
 export interface ESPNScoreboard {
   events: ESPNEvent[];
+  season?: { year: number };
+  week?: { number: number; teamsOnBye?: { abbreviation: string }[] };
 }
 
 /**
  * Fetches the NFL scoreboard for a given week
  * @param week - Week number (1-18 for regular season)
  * @param seasonType - 2 for regular season, 3 for playoffs
+ * @param season - NFL season year to use instead of the current season
  */
 export async function getESPNScoreboard(
   week: number,
   seasonType: number = 2,
+  season?: number,
 ): Promise<ESPNScoreboard> {
   const params = new URLSearchParams({
     seasontype: String(seasonType),
     week: String(week),
   });
+  if (season !== undefined) params.set('dates', String(season));
   const url = `${ESPN_BASE_URL}/scoreboard?${params.toString()}`;
 
   const response = await fetch(url, {
