@@ -23,7 +23,12 @@ export async function saveVercelBypassState(
   secret: string,
   storageStatePath: string,
 ): Promise<void> {
-  const capture = await request.newContext({ baseURL });
+  // No cookies to start: inside a test, request contexts take the project's
+  // storageState by default, and only the deployment's cookie belongs here.
+  const capture = await request.newContext({
+    baseURL,
+    storageState: { cookies: [], origins: [] },
+  });
   let withCookie: Awaited<ReturnType<typeof capture.storageState>>;
   try {
     const response = await capture.get('/', {

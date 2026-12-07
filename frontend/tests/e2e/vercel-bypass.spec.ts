@@ -55,6 +55,27 @@ async function deployment(elsewhere: string, setsCookie = true) {
 }
 
 test.describe('Vercel protection bypass setup', () => {
+  // A preview run gives every test the real bypass state, and request
+  // contexts made inside a test take it by default. This stands in for it
+  // locally, so the setup must leave another host's cookie out.
+  test.use({
+    storageState: {
+      cookies: [
+        {
+          name: '_vercel_jwt',
+          value: 'synthetic-inherited',
+          domain: 'preview.example.test',
+          path: '/',
+          expires: -1,
+          httpOnly: true,
+          secure: true,
+          sameSite: 'Lax',
+        },
+      ],
+      origins: [],
+    },
+  });
+
   test.beforeEach(() => {
     test.skip(
       test.info().project.name !== 'chromium-desktop',
