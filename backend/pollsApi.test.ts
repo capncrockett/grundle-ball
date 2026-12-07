@@ -156,6 +156,8 @@ test('validatePolls refuses impossible dates and times instead of moving them', 
     '2026-12-13T21:00:61-08:00',
     '2026-13-01T21:00:00-08:00',
     '2026-12-13T21:00:00-24:00',
+    '2026-12-13T24:00:00-08:00', // Date.parse reads it as midnight the next day
+    '2026-12-31T23:59:60Z', // a leap second: Temporal reads 23:59:59, Date.parse gives NaN
   ]) {
     assert.throws(at(impossible), /closesAt must be a real date and time/, impossible);
   }

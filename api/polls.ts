@@ -39,10 +39,14 @@ const { Temporal } = globalThis as unknown as {
 };
 
 /**
- * Whether a time is a real moment. Date.parse quietly moves an impossible
- * date (2027-02-29 becomes March 1) where Temporal refuses it.
+ * Whether a time is a real moment that this file can compare. Date.parse
+ * quietly moves an impossible date (2027-02-29 becomes March 1) where Temporal
+ * refuses it. Temporal in turn reads a leap second (23:59:60) as 23:59:59
+ * where Date.parse gives NaN, and every comparison here uses Date.parse, so
+ * both have to accept the time.
  */
 function isRealTime(text: string): boolean {
+  if (!Number.isFinite(Date.parse(text))) return false;
   try {
     Temporal.Instant.from(text);
     return true;
