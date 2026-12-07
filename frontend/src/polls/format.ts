@@ -30,15 +30,20 @@ export const STATUS_BADGES: Record<PollStatus, string> = {
 };
 
 /** When a poll closes or closed, for ordering; polls without closesAt sort after dated ones. */
-export const pollClosingTime = (poll: PollWithStatus): number =>
-  poll.closesAt === undefined ? Number.MAX_SAFE_INTEGER : Date.parse(poll.closesAt);
+export const pollClosingTime = (poll: PollWithStatus): number => {
+  const closing = poll.closedAt ?? poll.closesAt;
+  return closing === undefined ? Number.MAX_SAFE_INTEGER : Date.parse(closing);
+};
 
 export function pollWindow(poll: PollWithStatus): string {
   if (poll.status === 'upcoming') return `Opens ${formatPollTime(poll.opensAt)}`;
-  if (poll.closesAt === undefined) return 'Open until the Commissioner closes it';
-  return poll.status === 'open'
-    ? `Open until ${formatPollTime(poll.closesAt)}`
-    : `Closed ${formatPollTime(poll.closesAt)}`;
+  if (poll.status === 'open') {
+    return poll.closesAt === undefined
+      ? 'Open until every team has voted'
+      : `Open until ${formatPollTime(poll.closesAt)}, or until every team has voted`;
+  }
+  const closedAt = poll.closedAt ?? poll.closesAt;
+  return closedAt === undefined ? 'Closed' : `Closed ${formatPollTime(closedAt)}`;
 }
 
 /** Blank lines separate a description's paragraphs. */

@@ -263,8 +263,8 @@ export default function PollPage() {
         poll.status === 'open' && (
           <p className="text-sm text-base-content/70">
             {poll.closesAt === undefined
-              ? 'The totals appear when the Commissioner closes the poll.'
-              : `The totals appear when the poll closes, ${formatPollTime(poll.closesAt)}.`}
+              ? 'The totals appear once every team has voted.'
+              : `The totals appear when the poll closes: ${formatPollTime(poll.closesAt)}, or once every team has voted.`}
           </p>
         )
       )}

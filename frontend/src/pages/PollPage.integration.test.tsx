@@ -74,13 +74,15 @@ describe('PollPage', () => {
     expect(screen.getByText('The proposal fell one vote short in 2026.')).toBeInTheDocument();
     expect(screen.getByText('This vote decides 2027.')).toBeInTheDocument();
     expect(
-      screen.getByText(`Open until ${formatPollTime(mockOpenPoll.closesAt)}`),
+      screen.getByText(
+        `Open until ${formatPollTime(mockOpenPoll.closesAt)}, or until every team has voted`,
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText('Passes with 9 of 12 teams (75%).')).toBeInTheDocument();
     expect(screen.getByText('2 of 12 teams have voted.')).toBeInTheDocument();
     expect(
       screen.getByText(
-        `The totals appear when the poll closes, ${formatPollTime(mockOpenPoll.closesAt)}.`,
+        `The totals appear when the poll closes: ${formatPollTime(mockOpenPoll.closesAt)}, or once every team has voted.`,
       ),
     ).toBeInTheDocument();
 
@@ -216,22 +218,38 @@ describe('PollPage', () => {
     expect(screen.queryByText(/teams? (has|have) voted/)).not.toBeInTheDocument();
   });
 
-  it('keeps a poll without a closing time open until the Commissioner closes it', async () => {
+  it('keeps a poll without a closing time open until every team has voted', async () => {
     const detail: PollDetailResponse = {
       now: mockPollNow,
       poll: { ...mockOpenEndedPoll, status: 'open' },
-      voteCount: 12,
+      voteCount: 11,
       results: null,
     };
     renderPoll(mockOpenEndedPoll.id, { [mockOpenEndedPoll.id]: detail });
 
-    expect(await screen.findByText('Open until the Commissioner closes it')).toBeInTheDocument();
-    // Every team voting does not close it.
-    expect(screen.getByText('12 of 12 teams have voted.')).toBeInTheDocument();
-    expect(
-      screen.getByText('The totals appear when the Commissioner closes the poll.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Open until every team has voted')).toBeInTheDocument();
+    // The count never says which team is missing.
+    expect(screen.getByText('11 of 12 teams have voted.')).toBeInTheDocument();
+    expect(screen.getByText('The totals appear once every team has voted.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Submit vote' })).toBeInTheDocument();
+  });
+
+  it('shows when a poll closed itself and its totals once every team has voted', async () => {
+    const closedAt = '2026-12-08T19:42:00.000Z';
+    const detail: PollDetailResponse = {
+      now: mockPollNow,
+      poll: { ...mockOpenEndedPoll, status: 'closed', closedAt },
+      voteCount: 12,
+      results: { adopt: { yes: 9, no: 2, 'with-majority': 1 } },
+    };
+    renderPoll(mockOpenEndedPoll.id, { [mockOpenEndedPoll.id]: detail });
+
+    expect(await screen.findByText(`Closed ${formatPollTime(closedAt)}`)).toBeInTheDocument();
+    const results = within(screen.getByRole('region', { name: 'Results' }));
+    expect(results.getByText('Passed 10-2 (9 needed)')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /submit vote|change vote/i }),
+    ).not.toBeInTheDocument();
   });
 
   it('renders and submits a question whose id shares a name with a built-in object property', async () => {

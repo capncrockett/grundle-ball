@@ -13,7 +13,7 @@
 
 ### Closing a poll
 
-A poll with `closesAt` closes then. A poll without one stays open, even after every team has voted, until the Commissioner closes it: a pull request adds `closesAt` to the poll in `polls.json`. A future time schedules the close. A time already past closes the poll as soon as the change deploys, and any vote cast after that time does not count.
+A poll closes on its own the moment every team has voted: the vote that completes the league is the last one taken, and the totals show. The page never says which teams it is still waiting on, only how many have voted. A poll with `closesAt` closes then if every team has not voted by that time. The Commissioner can also close a poll early with a pull request that adds or moves up `closesAt` in `polls.json`. A future time schedules the close. A time already past closes the poll as soon as the change deploys, and any vote cast from that time on does not count. Times are checked as real dates, so a typo such as February 29 in a non-leap year is refused rather than moved to March 1.
 
 ## Counting
 
@@ -68,7 +68,7 @@ Polls are checked in, so each one goes through a pull request like a constitutio
 | `title`                 | Required.                                                                                                                                                                                              |
 | `description`           | Optional plain text. A blank line (`\n\n`) starts a new paragraph.                                                                                                                                     |
 | `opensAt`               | ISO 8601 with a UTC offset, such as `-08:00` for Pacific standard time.                                                                                                                                |
-| `closesAt`              | Optional, same format, later than `opensAt`. Omit it to keep the poll open until a later change adds it ([Closing a poll](#closing-a-poll)).                                                           |
+| `closesAt`              | Optional, same format, later than `opensAt`. The poll closes then if every team has not voted first. Omit it to keep the poll open until every team has voted ([Closing a poll](#closing-a-poll)).     |
 | `teamCount`             | Required: the teams in the league (Sleeper's `total_rosters`, 12 today). Sleeper numbers rosters 1 to this count, so ballots for any other roster are refused, and yes-no thresholds count against it. |
 | `resultsWhileOpen`      | Optional. `true` shows the answer totals while the poll is open.                                                                                                                                       |
 | `questions`             | At least one. Question ids are unique within the poll. Every question must be answered.                                                                                                                |
@@ -101,7 +101,7 @@ To audit a poll, open the Vercel project, then Storage, then the Blob store, and
 
 | Request                  | Response                                                                                                                                                                                                                     |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/polls`         | Every poll with its `status` (`upcoming`, `open`, `closed`) and `voteCount`, how many teams have voted.                                                                                                                      |
+| `GET /api/polls`         | Every poll with its `status` (`upcoming`, `open`, `closed`), `closedAt` once closed (its `closesAt`, or when the last team voted), and `voteCount`, how many teams have voted.                                               |
 | `GET /api/polls?id=<id>` | One poll, its `voteCount`, and `results`: once results are visible, how many teams chose each answer, by question id and answer id; otherwise `null`. Nothing names a team or a vote time.                                   |
 | `POST /api/polls`        | Body `{ pollId, rosterId, answers }`, where `answers` maps each question id to chosen ids (`yes`, `no`, `with-majority`, or option ids). Returns 201 `{ votedAt }`, or an `{ error }` with 400, 404, 409 (not open), or 413. |
 

@@ -28,7 +28,7 @@ describe('PollsPage', () => {
     const open = within(screen.getByRole('region', { name: 'Open' }));
     expect(open.getByRole('link')).toHaveAttribute('href', `/polls/${mockOpenPoll.id}`);
     expect(open.getByRole('link')).toHaveTextContent(
-      `Keeper Bowl re-voteOpenOpen until ${formatPollTime(mockOpenPoll.closesAt)}2 teams have voted`,
+      `Keeper Bowl re-voteOpenOpen until ${formatPollTime(mockOpenPoll.closesAt)}, or until every team has voted2 teams have voted`,
     );
 
     const upcoming = within(screen.getByRole('region', { name: 'Upcoming' }));
@@ -60,7 +60,7 @@ describe('PollsPage', () => {
       `/polls/${mockOpenPoll.id}`,
       `/polls/${mockOpenEndedPoll.id}`,
     ]);
-    expect(links[1]).toHaveTextContent('Open until the Commissioner closes it1 team has voted');
+    expect(links[1]).toHaveTextContent('Open until every team has voted1 team has voted');
   });
 
   it('says when there are no polls yet', async () => {
