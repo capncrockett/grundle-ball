@@ -291,7 +291,9 @@ export default function PollPage() {
       ) : (
         poll.status === 'open' && (
           <p className="text-sm text-base-content/70">
-            How each team voted appears when the poll closes, {formatPollTime(poll.closesAt)}.
+            {poll.closesAt === undefined
+              ? 'How each team voted appears once every team has voted.'
+              : `How each team voted appears when the poll closes, ${formatPollTime(poll.closesAt)}.`}
           </p>
         )
       )}

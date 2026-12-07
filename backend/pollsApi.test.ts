@@ -47,6 +47,14 @@ const poll: Poll = {
   ],
 };
 const livePoll: Poll = { ...poll, id: 'trade-deadline', resultsWhileOpen: true };
+// No closesAt: open until each of the 4 teams has voted.
+const untilAllVote: Poll = {
+  id: 'until-all-vote',
+  title: 'Open until everyone votes',
+  opensAt: poll.opensAt,
+  teamCount: 4,
+  questions: [poll.questions[0]],
+};
 
 const BEFORE = new Date('2026-12-06T16:59:59Z');
 const DURING = new Date('2026-12-08T12:00:00Z');
@@ -128,13 +136,57 @@ test('validatePolls accepts a well-formed poll and names the first problem other
     /duplicate question adopt/,
   );
   assert.throws(() => validatePolls({ polls: [] }), /must be a list of polls/);
+
+  assert.deepEqual(validatePolls([untilAllVote]), [untilAllVote]);
+  assert.throws(
+    () => validatePolls([{ ...untilAllVote, teamCount: undefined }]),
+    /without closesAt needs teamCount/,
+  );
+  assert.throws(broken({ teamCount: 1 }), /teamCount must be a whole number from 2 to 32/);
+  assert.throws(broken({ teamCount: 12.5 }), /teamCount must be a whole number/);
 });
 
 test('pollStatus opens at opensAt and closes at closesAt', () => {
-  assert.equal(pollStatus(poll, BEFORE), 'upcoming');
-  assert.equal(pollStatus(poll, new Date('2026-12-06T17:00:00Z')), 'open');
-  assert.equal(pollStatus(poll, new Date('2026-12-14T04:59:59Z')), 'open');
-  assert.equal(pollStatus(poll, new Date('2026-12-14T05:00:00Z')), 'closed');
+  assert.deepEqual(pollStatus(poll, BEFORE), { status: 'upcoming' });
+  assert.deepEqual(pollStatus(poll, new Date('2026-12-06T17:00:00Z')), { status: 'open' });
+  assert.deepEqual(pollStatus(poll, new Date('2026-12-14T04:59:59Z')), { status: 'open' });
+  assert.deepEqual(pollStatus(poll, new Date('2026-12-14T05:00:00Z')), {
+    status: 'closed',
+    closedAt: poll.closesAt,
+  });
+});
+
+test('pollStatus closes a poll without closesAt once every team has voted', () => {
+  const file = (rosterId: number, votedAt: string): BallotFile => ({
+    key: `polls/${untilAllVote.id}/${String(rosterId)}/${String(Date.parse(votedAt))}.json`,
+    pollId: untilAllVote.id,
+    rosterId,
+    votedAt,
+  });
+  const three = [
+    file(1, '2026-12-07T10:00:00.000Z'),
+    file(2, '2026-12-07T11:00:00.000Z'),
+    // A team's change of vote does not count as another team voting.
+    file(2, '2026-12-08T09:00:00.000Z'),
+    file(3, '2026-12-07T12:00:00.000Z'),
+  ];
+  assert.deepEqual(pollStatus(untilAllVote, BEFORE, three), { status: 'upcoming' });
+  assert.deepEqual(pollStatus(untilAllVote, AFTER, three), { status: 'open' });
+  // A roster outside the league never completes the vote.
+  assert.deepEqual(
+    pollStatus(untilAllVote, AFTER, [...three, file(9, '2026-12-09T00:00:00.000Z')]),
+    {
+      status: 'open',
+    },
+  );
+  // It closed when the last team cast its first ballot.
+  assert.deepEqual(
+    pollStatus(untilAllVote, AFTER, [...three, file(4, '2026-12-09T00:00:00.000Z')]),
+    {
+      status: 'closed',
+      closedAt: '2026-12-09T00:00:00.000Z',
+    },
+  );
 });
 
 test('ballotProblem requires one valid answer set per question', () => {
@@ -378,4 +430,62 @@ test('the Blob store writes private files under its namespace and reads them bac
       votedAt: DURING.toISOString(),
     },
   ]);
+});
+
+test('a poll without closesAt takes votes from its teams until all have voted, then shows results', async () => {
+  const { vote, clock, detail, handle, store } = setup(DURING, [untilAllVote]);
+  const ballot = (rosterId: number, choice: string) => ({
+    pollId: untilAllVote.id,
+    rosterId,
+    answers: { adopt: [choice] },
+  });
+
+  const outsider = await vote(ballot(5, 'yes'));
+  assert.equal(outsider.status, 400);
+  assert.deepEqual(await outsider.json(), { error: 'Pick your team.' });
+
+  for (const [rosterId, choice] of [
+    [1, 'yes'],
+    [2, 'no'],
+    [3, 'with-majority'],
+  ] as const) {
+    assert.equal((await vote(ballot(rosterId, choice))).status, 201);
+  }
+  clock.at = new Date(DURING.getTime() + 60_000);
+  // Team 1 changes its vote; the poll stays open for team 4.
+  assert.equal((await vote(ballot(1, 'no'))).status, 201);
+  const open = await detail(untilAllVote.id);
+  assert.equal(open.poll.status, 'open');
+  assert.equal(open.resultsVisible, false);
+  assert.equal(open.poll.closedAt, undefined);
+
+  clock.at = new Date(DURING.getTime() + 120_000);
+  assert.equal((await vote(ballot(4, 'yes'))).status, 201);
+
+  clock.at = new Date(DURING.getTime() + 180_000);
+  const late = await vote(ballot(1, 'yes'));
+  assert.equal(late.status, 409);
+  assert.deepEqual(await late.json(), { error: 'This poll has closed.' });
+  assert.equal(store.saved.length, 5);
+
+  const closed = await detail(untilAllVote.id);
+  assert.equal(closed.poll.status, 'closed');
+  assert.equal(closed.poll.closedAt, new Date(DURING.getTime() + 120_000).toISOString());
+  assert.equal(closed.resultsVisible, true);
+  assert.deepEqual(
+    closed.ballots.map((entry) => [entry.rosterId, entry.answers?.adopt[0], entry.changes]),
+    [
+      [1, 'no', 1],
+      [2, 'no', 0],
+      [3, 'with-majority', 0],
+      [4, 'yes', 0],
+    ],
+  );
+
+  const list = (await (
+    await handle(new Request('https://grundle.test/api/polls'))
+  ).json()) as PollsResponse;
+  assert.equal(list.polls[0].status, 'closed');
+  assert.equal(list.polls[0].closedAt, closed.poll.closedAt);
+  assert.deepEqual(list.polls[0].votedRosterIds, [1, 2, 3, 4]);
 });

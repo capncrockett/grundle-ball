@@ -13,7 +13,7 @@ import type {
 
 export const mockPollNow = '2026-12-08T20:00:00.000Z';
 
-export const mockOpenPoll: Poll = {
+export const mockOpenPoll = {
   id: 'keeper-bowl-revote',
   title: 'Keeper Bowl re-vote',
   description: 'The proposal fell one vote short in 2026.\n\nThis vote decides 2027.',
@@ -39,9 +39,9 @@ export const mockOpenPoll: Poll = {
       maxChoices: 2,
     },
   ],
-};
+} satisfies Poll;
 
-export const mockUpcomingPoll: Poll = {
+export const mockUpcomingPoll = {
   id: 'trophy-design',
   title: 'Trophy design',
   opensAt: '2026-12-20T09:00:00-08:00',
@@ -57,16 +57,25 @@ export const mockUpcomingPoll: Poll = {
       ],
     },
   ],
-};
+} satisfies Poll;
 
-export const mockClosedPoll: Poll = {
+export const mockClosedPoll = {
   ...mockOpenPoll,
   id: 'keeper-bowl-2026',
   title: 'Keeper Bowl proposal',
   description: undefined,
   opensAt: '2026-08-01T09:00:00-07:00',
   closesAt: '2026-08-08T21:00:00-07:00',
-};
+} satisfies Poll;
+
+// SYNTHETIC: open until each of the 12 teams has voted, so it has no closesAt.
+export const mockOpenEndedPoll = {
+  id: 'rookie-draft-order',
+  title: 'Rookie draft order',
+  opensAt: '2026-12-07T09:00:00-08:00',
+  teamCount: 12,
+  questions: [mockOpenPoll.questions[0]],
+} satisfies Poll;
 
 const withStatus = (poll: Poll, status: PollStatus) => ({ ...poll, status });
 

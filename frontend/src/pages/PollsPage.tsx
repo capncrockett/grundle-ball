@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getPolls } from '../api/polls';
-import { STATUS_BADGES, STATUS_LABELS, pollWindow } from '../polls/format';
+import { STATUS_BADGES, STATUS_LABELS, pollClosingTime, pollWindow } from '../polls/format';
 import type { PollStatus, PollsResponse } from '../polls/types';
 
 type ListedPoll = PollsResponse['polls'][number];
@@ -20,7 +20,7 @@ const SECTIONS: {
   {
     status: 'open',
     heading: 'Open',
-    order: (a, b) => Date.parse(a.closesAt) - Date.parse(b.closesAt),
+    order: (a, b) => pollClosingTime(a) - pollClosingTime(b),
   },
   // Opening soonest first.
   {
@@ -32,7 +32,7 @@ const SECTIONS: {
   {
     status: 'closed',
     heading: 'Closed',
-    order: (a, b) => Date.parse(b.closesAt) - Date.parse(a.closesAt),
+    order: (a, b) => pollClosingTime(b) - pollClosingTime(a),
   },
 ];
 

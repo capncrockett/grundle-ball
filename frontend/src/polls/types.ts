@@ -38,7 +38,13 @@ export type Poll = {
   description?: string;
   /** ISO 8601 with a UTC offset, such as 2026-12-06T09:00:00-08:00. */
   opensAt: string;
-  closesAt: string;
+  /** When voting ends. Omit to keep the poll open until every team has voted. */
+  closesAt?: string;
+  /**
+   * Teams in the league. Sleeper numbers rosters 1 to this count, so ballots
+   * for any other roster are refused. Required when closesAt is omitted.
+   */
+  teamCount?: number;
   /** Show how teams voted while the poll is open. Otherwise votes show once it closes. */
   resultsWhileOpen?: boolean;
   questions: PollQuestion[];
@@ -61,7 +67,11 @@ export type Ballot = {
   answers?: PollAnswers;
 };
 
-export type PollWithStatus = Poll & { status: PollStatus };
+export type PollWithStatus = Poll & {
+  status: PollStatus;
+  /** Once closed: closesAt, or when the last team voted. */
+  closedAt?: string;
+};
 
 /** GET /api/polls */
 export type PollsResponse = {

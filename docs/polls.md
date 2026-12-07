@@ -9,6 +9,7 @@
 - A team can vote again until the poll closes. Its latest ballot counts. Every earlier ballot stays in storage, so the record of who voted what, and when, is never overwritten.
 - While a poll is open, the page shows who has voted and who it is waiting on, but not how anyone voted. Once it closes, it shows each team's answers and the result. A poll can set `resultsWhileOpen` to show answers as they come in, as a Sleeper poll does.
 - The polls function decides whether a poll is open by its own clock, so a ballot sent before `opensAt` or after `closesAt` is refused.
+- A poll can leave out `closesAt` and stay open until every team has voted. It then needs `teamCount`. The moment the last team casts its first ballot, the poll closes and its results show; a team can change its vote only until then. This suits a vote that should wait for everyone, since section 14 expects all 12 teams to vote.
 
 ## Counting
 
@@ -61,7 +62,9 @@ Polls are checked in, so each one goes through a pull request like a constitutio
 | `id`                    | Lowercase words joined by dashes, unique across polls. It is the page address (`/polls/<id>`) and the storage folder; never reuse or rename one after voting starts. |
 | `title`                 | Required.                                                                                                                                                            |
 | `description`           | Optional plain text. A blank line (`\n\n`) starts a new paragraph.                                                                                                   |
-| `opensAt`, `closesAt`   | ISO 8601 with a UTC offset, such as `-08:00` for Pacific standard time. `closesAt` must be later.                                                                    |
+| `opensAt`               | ISO 8601 with a UTC offset, such as `-08:00` for Pacific standard time.                                                                                              |
+| `closesAt`              | Optional, same format, later than `opensAt`. Omit it to keep the poll open until every team has voted.                                                               |
+| `teamCount`             | Teams in the league; required without `closesAt`. Sleeper numbers rosters 1 to this count, so ballots for any other roster are refused.                              |
 | `resultsWhileOpen`      | Optional. `true` shows how teams voted while the poll is open.                                                                                                       |
 | `questions`             | At least one. Question ids are unique within the poll. Every question must be answered.                                                                              |
 | yes-no `threshold`      | `majority`, `three-quarters`, or `unanimous`.                                                                                                                        |
@@ -93,7 +96,7 @@ To audit a poll, open the Vercel project, then Storage, then the Blob store, and
 
 | Request                  | Response                                                                                                                                                                                                                     |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/polls`         | Every poll with its `status` (`upcoming`, `open`, `closed`) and the roster ids that have voted.                                                                                                                              |
+| `GET /api/polls`         | Every poll with its `status` (`upcoming`, `open`, `closed`), `closedAt` once closed (its `closesAt`, or when the last team voted), and the roster ids that have voted.                                                       |
 | `GET /api/polls?id=<id>` | One poll, `resultsVisible`, and each team's latest ballot: `rosterId`, `votedAt`, `changes`, and `answers` only when results are visible.                                                                                    |
 | `POST /api/polls`        | Body `{ pollId, rosterId, answers }`, where `answers` maps each question id to chosen ids (`yes`, `no`, `with-majority`, or option ids). Returns 201 `{ votedAt }`, or an `{ error }` with 400, 404, 409 (not open), or 413. |
 

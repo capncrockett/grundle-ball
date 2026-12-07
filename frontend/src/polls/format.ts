@@ -29,10 +29,21 @@ export const STATUS_BADGES: Record<PollStatus, string> = {
   closed: 'badge-ghost',
 };
 
+/** When a poll closes or closed, for ordering; open-ended polls sort after dated ones. */
+export const pollClosingTime = (poll: PollWithStatus): number => {
+  const closing = poll.closedAt ?? poll.closesAt;
+  return closing === undefined ? Number.MAX_SAFE_INTEGER : Date.parse(closing);
+};
+
 export function pollWindow(poll: PollWithStatus): string {
   if (poll.status === 'upcoming') return `Opens ${formatPollTime(poll.opensAt)}`;
-  if (poll.status === 'open') return `Open until ${formatPollTime(poll.closesAt)}`;
-  return `Closed ${formatPollTime(poll.closesAt)}`;
+  if (poll.status === 'open') {
+    return poll.closesAt === undefined
+      ? 'Open until every team has voted'
+      : `Open until ${formatPollTime(poll.closesAt)}`;
+  }
+  const closedAt = poll.closedAt ?? poll.closesAt;
+  return closedAt === undefined ? 'Closed' : `Closed ${formatPollTime(closedAt)}`;
 }
 
 /** Blank lines separate a description's paragraphs. */

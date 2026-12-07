@@ -2,10 +2,12 @@ import { screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import PollsPage from './PollsPage';
 import { formatPollTime } from '../polls/format';
+import type { PollsResponse } from '../polls/types';
 import { server } from '../test/server';
 import { renderWithRouter } from '../test/testUtils';
 import {
   mockClosedPoll,
+  mockOpenEndedPoll,
   mockOpenPoll,
   mockPollNow,
   mockPollsResponse,
@@ -38,6 +40,38 @@ describe('PollsPage', () => {
     const closed = within(screen.getByRole('region', { name: 'Closed' }));
     expect(closed.getByRole('link')).toHaveTextContent(
       `Closed ${formatPollTime(mockClosedPoll.closesAt)}11 teams have voted`,
+    );
+  });
+
+  it('lists a poll open until every team votes after dated ones, and dates one closed by the last vote', async () => {
+    const closedAt = '2026-12-08T03:00:00.000Z';
+    const response = {
+      now: mockPollNow,
+      polls: [
+        { ...mockOpenEndedPoll, status: 'open', votedRosterIds: [1] },
+        { ...mockOpenPoll, status: 'open', votedRosterIds: [2, 5] },
+        {
+          ...mockOpenEndedPoll,
+          id: 'closed-by-the-last-vote',
+          status: 'closed',
+          closedAt,
+          votedRosterIds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+        },
+      ],
+    } satisfies PollsResponse;
+    server.use(http.get('*/api/polls', () => HttpResponse.json(response)));
+    renderWithRouter(<PollsPage />, { route: '/polls' });
+
+    const open = within(await screen.findByRole('region', { name: 'Open' }));
+    const links = open.getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      `/polls/${mockOpenPoll.id}`,
+      `/polls/${mockOpenEndedPoll.id}`,
+    ]);
+    expect(links[1]).toHaveTextContent('Open until every team has voted1 team has voted');
+    const closed = within(screen.getByRole('region', { name: 'Closed' }));
+    expect(closed.getByRole('link')).toHaveTextContent(
+      `Closed ${formatPollTime(closedAt)}12 teams have voted`,
     );
   });
 

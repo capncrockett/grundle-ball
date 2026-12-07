@@ -8,6 +8,7 @@ import { server } from '../test/server';
 import { renderWithRouter } from '../test/testUtils';
 import {
   mockClosedPollDetail,
+  mockOpenEndedPoll,
   mockOpenPoll,
   mockOpenPollDetail,
   mockPollNow,
@@ -194,6 +195,22 @@ describe('PollPage', () => {
     expect(screen.getByRole('listitem')).toHaveTextContent('Which design?');
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /who has voted/i })).not.toBeInTheDocument();
+  });
+
+  it('keeps a poll open until every team has voted, hiding votes until then', async () => {
+    const detail: PollDetailResponse = {
+      now: mockPollNow,
+      poll: { ...mockOpenEndedPoll, status: 'open' },
+      resultsVisible: false,
+      ballots: [],
+    };
+    renderPoll(mockOpenEndedPoll.id, { [mockOpenEndedPoll.id]: detail });
+
+    expect(await screen.findByText('Open until every team has voted')).toBeInTheDocument();
+    expect(
+      screen.getByText('How each team voted appears once every team has voted.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Submit vote' })).toBeInTheDocument();
   });
 
   it('says so when there is no such poll', async () => {

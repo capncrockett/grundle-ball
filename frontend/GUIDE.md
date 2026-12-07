@@ -248,7 +248,7 @@ The Beta Standings view renders `StandingsPage` itself, so its data, seeding, an
 
 ### Polls
 
-1. `api/polls.ts` (a Vercel function at the repository root) loads and validates `src/content/polls.json`, and gives each poll a status from the server clock.
+1. `api/polls.ts` (a Vercel function at the repository root) loads and validates `src/content/polls.json`, and gives each poll a status from the server clock, or, for a poll without `closesAt`, from whether every team has voted.
 2. `src/api/polls.ts` fetches the list or one poll from `/api/polls`. Answers are withheld while a poll is open unless it sets `resultsWhileOpen`.
 3. `PollPage` loads the poll and the league's teams from Sleeper. A manager picks their team (remembered in `localStorage`), answers, and posts the ballot; the latest ballot per team counts.
 4. `polls/tally.ts` counts yes-no questions under constitution section 14 (thresholds out of every team, "I'm with the majority") and choice questions by option.
