@@ -32,6 +32,24 @@ import type {
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 // A date and time with an explicit UTC offset, so a poll closes when its author meant.
 const ISO_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
+
+// Node 26 has Temporal built in; TypeScript 5.9 has no types for it yet.
+const { Temporal } = globalThis as unknown as {
+  Temporal: { Instant: { from(text: string): unknown } };
+};
+
+/**
+ * Whether a time is a real moment. Date.parse quietly moves an impossible
+ * date (2027-02-29 becomes March 1) where Temporal refuses it.
+ */
+function isRealTime(text: string): boolean {
+  try {
+    Temporal.Instant.from(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
 const THRESHOLDS: readonly PollThreshold[] = ['majority', 'three-quarters', 'unanimous'];
 // Sleeper roster ids run 1..total_rosters; a poll's teamCount is its league's total_rosters.
 const MAX_ROSTER_ID = 32;
@@ -129,12 +147,8 @@ export function validatePolls(value: unknown): Poll[] {
     for (const field of ['opensAt', 'closesAt'] as const) {
       const time = poll[field];
       if (field === 'closesAt' && time === undefined) continue;
-      if (
-        typeof time !== 'string' ||
-        !ISO_WITH_OFFSET.test(time) ||
-        Number.isNaN(Date.parse(time))
-      ) {
-        throw new Error(`${where}: ${field} must be a date and time with an offset`);
+      if (typeof time !== 'string' || !ISO_WITH_OFFSET.test(time) || !isRealTime(time)) {
+        throw new Error(`${where}: ${field} must be a real date and time with an offset`);
       }
     }
     if (

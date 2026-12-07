@@ -118,7 +118,7 @@ test('validatePolls accepts a well-formed poll and names the first problem other
   assert.throws(broken({ closeAt: poll.closesAt }), /unknown field closeAt/);
   assert.throws(
     broken({ opensAt: '2026-12-06T09:00:00' }),
-    /opensAt must be a date and time with an offset/,
+    /opensAt must be a real date and time with an offset/,
   );
   assert.throws(broken({ closesAt: poll.opensAt }), /closesAt must be after opensAt/);
   assert.throws(broken({ id: 'Keeper Bowl' }), /id must be lowercase words/);
@@ -142,6 +142,30 @@ test('validatePolls accepts a well-formed poll and names the first problem other
   assert.throws(broken({ teamCount: undefined }), /teamCount must be a whole number from 2 to 32/);
   assert.throws(broken({ teamCount: 1 }), /teamCount must be a whole number from 2 to 32/);
   assert.throws(broken({ teamCount: 12.5 }), /teamCount must be a whole number/);
+});
+
+test('validatePolls refuses impossible dates and times instead of moving them', () => {
+  const at = (closesAt: string) => () => validatePolls([{ ...poll, closesAt }]);
+  // Date.parse would quietly turn each of these into a different moment.
+  for (const impossible of [
+    '2027-02-29T21:00:00-08:00', // 2027 is not a leap year
+    '2026-04-31T21:00:00-07:00', // April has 30 days
+    '2026-12-13T25:00:00-08:00',
+    '2026-12-13T21:60:00-08:00',
+    '2026-12-13T21:00:61-08:00',
+    '2026-13-01T21:00:00-08:00',
+    '2026-12-13T21:00:00-24:00',
+  ]) {
+    assert.throws(at(impossible), /closesAt must be a real date and time/, impossible);
+  }
+  for (const real of [
+    '2028-02-29T21:00:00-08:00', // a leap day
+    '2026-12-13T21:00-08:00', // seconds are optional
+    '2026-12-13T21:00:00.500Z',
+    '2026-12-13T21:00:00+14:00',
+  ]) {
+    assert.doesNotThrow(at(real), real);
+  }
 });
 
 test('pollStatus opens at opensAt and closes at closesAt, or stays open without one', () => {
