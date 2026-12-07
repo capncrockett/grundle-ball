@@ -359,12 +359,16 @@ export const BracketTile: FC<BracketTileProps> = ({
       );
     })();
 
+  // On a phone the narrow tile wraps the title and the W/L lines, so the
+  // reward side tightens its spacing there to fit the shared tile height.
   const renderBack = () => (
     <div className={cardClassName}>
       <div
-        className={`card-body gap-2 p-1 md:p-1.5 ${BRACKET_TILE_BODY_HEIGHT_CLASS} flex flex-col overflow-hidden`}
+        className={`card-body gap-1.5 md:gap-2 p-1 md:p-1.5 ${BRACKET_TILE_BODY_HEIGHT_CLASS} flex flex-col overflow-hidden`}
       >
-        <div className="text-sm font-bold text-base-content">{rewardTitle ?? roundLabel}</div>
+        <div className="text-sm leading-tight md:leading-5 font-bold text-base-content">
+          {rewardTitle ?? roundLabel}
+        </div>
         <div className="flex-1 flex flex-col justify-between">
           {hasBye ? (
             <div className="text-[0.7rem] text-base-content/70 leading-snug">
@@ -379,7 +383,7 @@ export const BracketTile: FC<BracketTileProps> = ({
           ) : (
             <>
               {shouldUseRewardOutcomeLines ? (
-                <div className="mt-1 space-y-1 text-[0.7rem] text-base-content/70">
+                <div className="mt-1 space-y-1 text-[0.7rem] leading-snug md:leading-normal text-base-content/70">
                   {rewardOutcomeLines.map((line) => (
                     <div key={line.label}>
                       <span className="font-semibold text-base-content">{line.label}</span> →{' '}
@@ -394,7 +398,7 @@ export const BracketTile: FC<BracketTileProps> = ({
                       {slot.rewardText}
                     </div>
                   )}
-                  <div className="mt-1 space-y-1 text-[0.7rem] text-base-content/70">
+                  <div className="mt-1 space-y-1 text-[0.7rem] leading-snug md:leading-normal text-base-content/70">
                     {winnerDest && (
                       <div>
                         <span className="font-semibold text-base-content">W</span> → {winnerDest}

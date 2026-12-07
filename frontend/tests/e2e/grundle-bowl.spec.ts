@@ -89,7 +89,7 @@ test.describe('Grundle Bowl Beta', () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
   });
 
-  test('bracket avatars sit whole inside their tiles, and the team side fits its content', async ({
+  test('bracket avatars sit whole inside their tiles, and both sides of every tile fit', async ({
     page,
   }) => {
     await routeSleeper(page, mockSleeperRosters);
@@ -124,10 +124,8 @@ test.describe('Grundle Bowl Beta', () => {
           }
         }
       }
-      // The team side of each tile; its rows hold the avatars.
-      for (const body of document.querySelectorAll<HTMLElement>(
-        '.card-compact .card-body:has(> .divide-y)',
-      )) {
+      // Both faces of each flip tile: the teams, and the reward side.
+      for (const body of document.querySelectorAll<HTMLElement>('.card-compact .card-body')) {
         if (body.getBoundingClientRect().width === 0) continue;
         for (const el of [body, ...body.children]) {
           if (el.scrollHeight > el.clientHeight + 1) {
