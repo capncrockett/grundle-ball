@@ -214,8 +214,9 @@ export default function PollPage() {
                 ))}
               </select>
               <span className="text-xs text-base-content/60">
-                Pick your own team. Votes are anonymous: the site shows only how many teams have
-                voted, and the totals once the poll closes.
+                Pick your own team: voting is on the honor system. Votes are anonymous to the
+                league: the site shows only how many teams have voted, and the totals once the poll
+                closes. Your IP address is recorded with your vote for auditing purposes.
               </span>
             </label>
             {myVote && !recorded && (

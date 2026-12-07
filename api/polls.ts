@@ -279,6 +279,12 @@ export type StoredBallot = {
   rosterId: number;
   votedAt: string;
   answers: PollAnswers;
+  /**
+   * The voter's IP address, kept for the Commissioner's audit of the honor
+   * system. Only the private ballot file holds it: no response includes it.
+   * Null when the request carried none; absent on ballots saved before it was kept.
+   */
+  ip?: string | null;
 };
 
 /** One saved submission, as listed without reading its answers. */
@@ -357,6 +363,23 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
     status,
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers },
   });
+
+/** Longer than any IPv6 address, so a junk header cannot fill a ballot file. */
+const MAX_IP_LENGTH = 64;
+
+/**
+ * The client's public IP address as Vercel reports it. Vercel documents
+ * x-vercel-forwarded-for as the client IP even behind another proxy, and
+ * x-real-ip and x-forwarded-for as the same value; the first one present
+ * wins, and a list keeps its first (client) entry.
+ */
+export function clientIp(request: Request): string | null {
+  for (const name of ['x-vercel-forwarded-for', 'x-real-ip', 'x-forwarded-for']) {
+    const first = (request.headers.get(name) ?? '').split(',')[0].trim();
+    if (first) return first.slice(0, MAX_IP_LENGTH);
+  }
+  return null;
+}
 
 const isLater = (a: BallotFile, b: BallotFile): boolean =>
   (Date.parse(a.votedAt) - Date.parse(b.votedAt) || a.key.localeCompare(b.key)) > 0;
@@ -467,7 +490,13 @@ export function createPollsHandler({ polls, store, now = () => new Date() }: Pol
     if (problem) return json({ error: problem }, 400);
 
     const votedAt = at.toISOString();
-    await store.save({ pollId: poll.id, rosterId, votedAt, answers: body.answers as PollAnswers });
+    await store.save({
+      pollId: poll.id,
+      rosterId,
+      votedAt,
+      answers: body.answers as PollAnswers,
+      ip: clientIp(request),
+    });
     const response: VoteResponse = { votedAt };
     return json(response, 201);
   }

@@ -125,8 +125,9 @@ describe('PollPage', () => {
     renderPoll(mockOpenPoll.id, { [mockOpenPoll.id]: mockOpenPollDetail });
 
     expect(await screen.findByText('2 of 12 teams have voted.')).toBeInTheDocument();
+    // The honor system, and why the IP address is kept, are stated up front.
     expect(screen.getByText(/Votes are anonymous/)).toHaveTextContent(
-      'Pick your own team. Votes are anonymous: the site shows only how many teams have voted, and the totals once the poll closes.',
+      'Pick your own team: voting is on the honor system. Votes are anonymous to the league: the site shows only how many teams have voted, and the totals once the poll closes. Your IP address is recorded with your vote for auditing purposes.',
     );
     // The remembered team is offered, but nothing says whether it has voted.
     expect(screen.getByRole('combobox', { name: /your team/i })).toHaveValue('5');

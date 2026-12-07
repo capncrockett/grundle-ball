@@ -9,6 +9,7 @@ import {
   ballotNamespace,
   ballotProblem,
   blobStore,
+  clientIp,
   createPollsHandler,
   parseBallotKey,
   pollStatus,
@@ -88,10 +89,11 @@ function setup(at: Date, polls: Poll[] = [poll]) {
   const store = memoryStore();
   const clock = { at };
   const handle = createPollsHandler({ polls: () => polls, store, now: () => clock.at });
-  const vote = (body: unknown) =>
+  const vote = (body: unknown, headers: Record<string, string> = {}) =>
     handle(
       new Request('https://grundle.test/api/polls', {
         method: 'POST',
+        headers,
         body: typeof body === 'string' ? body : JSON.stringify(body),
       }),
     );
@@ -275,7 +277,8 @@ test('a team votes once the poll opens, and only then', async () => {
   assert.equal(accepted.status, 201);
   assert.deepEqual(await accepted.json(), { votedAt: DURING.toISOString() });
   assert.deepEqual(store.saved, [
-    { pollId: poll.id, rosterId: 3, votedAt: DURING.toISOString(), answers },
+    // No client address header in this request.
+    { pollId: poll.id, rosterId: 3, votedAt: DURING.toISOString(), answers, ip: null },
   ]);
 
   clock.at = AFTER;
@@ -606,4 +609,49 @@ test('a ballot stored at exactly closesAt is not counted, as one sent then is re
   const closed = await detail(dated.id);
   assert.equal(closed.voteCount, 1);
   assert.deepEqual(closed.results, { adopt: { yes: 1, no: 0, 'with-majority': 0 } });
+});
+
+test('clientIp reads the client address Vercel reports, first header present', () => {
+  // SYNTHETIC addresses from the documentation ranges (RFC 5737, RFC 3849).
+  const from = (headers: Record<string, string>) =>
+    clientIp(new Request('https://grundle.test/api/polls', { headers }));
+  assert.equal(from({}), null);
+  assert.equal(from({ 'x-forwarded-for': '203.0.113.7, 10.0.0.1' }), '203.0.113.7');
+  assert.equal(
+    from({ 'x-real-ip': '2001:db8::7', 'x-forwarded-for': '198.51.100.1' }),
+    '2001:db8::7',
+  );
+  assert.equal(
+    from({
+      'x-vercel-forwarded-for': '203.0.113.9',
+      'x-real-ip': '198.51.100.2',
+      'x-forwarded-for': '198.51.100.3',
+    }),
+    '203.0.113.9',
+  );
+  assert.equal(from({ 'x-forwarded-for': ' , 198.51.100.4' }), null);
+  assert.equal(from({ 'x-real-ip': 'x'.repeat(500) })?.length, 64);
+});
+
+test("a ballot keeps the voter's IP privately, and no response ever includes it", async () => {
+  const ip = '203.0.113.42';
+  const { vote, detail, handle, clock, store } = setup(DURING);
+  assert.equal(
+    (await vote({ pollId: poll.id, rosterId: 3, answers }, { 'x-vercel-forwarded-for': ip }))
+      .status,
+    201,
+  );
+  assert.equal((await vote({ pollId: poll.id, rosterId: 4, answers })).status, 201);
+  assert.deepEqual(
+    store.saved.map((ballot) => ballot.ip),
+    [ip, null],
+  );
+
+  const responses: string[] = [];
+  for (const at of [DURING, AFTER]) {
+    clock.at = at;
+    responses.push(JSON.stringify(await detail(poll.id)));
+    responses.push(await (await handle(new Request('https://grundle.test/api/polls'))).text());
+  }
+  for (const body of responses) assert.doesNotMatch(body, /203\.0\.113|"ip"/);
 });

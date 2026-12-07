@@ -65,8 +65,9 @@ export default function PollsPage() {
         <h1 className="text-2xl font-bold">Polls</h1>
         <p className="text-sm text-base-content/60">
           League votes and questions that happen outside Sleeper. Pick your team, vote, and change
-          your vote any time before the poll closes. Votes are anonymous: the site shows only how
-          many teams have voted, and the totals.
+          your vote any time before the poll closes. Voting is on the honor system, and votes are
+          anonymous to the league: the site shows only how many teams have voted, and the totals
+          once a poll closes.
         </p>
       </div>
 

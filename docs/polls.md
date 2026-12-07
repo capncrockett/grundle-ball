@@ -4,8 +4,9 @@
 
 ## How voting works
 
-- A manager opens a poll, picks their team from the league's Sleeper teams, answers every question, and submits. Teams are picked on trust; there is no sign-in.
-- Votes are anonymous. The site never shows which teams have voted or how any team voted: a poll shows only how many teams have voted, and once it closes, the total for each answer. The polls function enforces this, so the counts and totals are all `/api/polls` ever returns about votes.
+- A manager opens a poll, picks their team from the league's Sleeper teams, answers every question, and submits. Teams are picked on the honor system; there is no sign-in.
+- Each ballot also records the voter's IP address, for auditing: the page says so next to the team picker. The polls function reads it from the client-IP headers Vercel sets (`x-vercel-forwarded-for`, then `x-real-ip`, then `x-forwarded-for`) and keeps it only in the private ballot file. No response includes it. It helps the Commissioner check a vote that looks cast under the wrong team; it does not prove who voted, since friends can share a network.
+- Votes are anonymous to the league. The site never shows which teams have voted or how any team voted: a poll shows only how many teams have voted, and once it closes, the total for each answer. The polls function enforces this, so the counts and totals are all `/api/polls` ever returns about votes.
 - The browser that cast a vote remembers it (in its local storage, never sent anywhere), so a manager sees their own vote and team on that device and can change it there. The browser also offers the same team first in the next poll.
 - A team can vote again until the poll closes. Its latest ballot counts. Every earlier ballot stays in storage, so the record of who voted what, and when, is never overwritten. That record is the Commissioner's, in the Blob store (see [Where votes live](#where-votes-live)); with no public voter list, it is also the only check on a vote cast under the wrong team.
 - Totals appear only once a poll closes. A poll never shows running totals: watching them change right after a friend votes would show how that friend voted.
@@ -87,12 +88,14 @@ Votes are stored in the project's private Vercel Blob store (`grundle-ball-blob`
 
 ```text
 polls/<poll id>/<roster id>/<epoch ms>-<random suffix>.json
-{ "pollId": "...", "rosterId": 7, "votedAt": "2026-12-08T20:00:00.000Z", "answers": { "adopt": ["yes"] } }
+{ "pollId": "...", "rosterId": 7, "votedAt": "2026-12-08T20:00:00.000Z", "answers": { "adopt": ["yes"] }, "ip": "203.0.113.7" }
 ```
+
+`ip` is `null` when the request carried no client address (local development), and absent on ballots saved before addresses were kept. The address in the example is a documentation address.
 
 One store serves every Vercel environment it is connected to, so every deployment other than production writes under `preview/polls/...` instead. Test a release branch's preview freely; its ballots never mix with real ones.
 
-To audit a poll, open the Vercel project, then Storage, then the Blob store, and browse `polls/<poll id>/`. Every ballot a team ever submitted is there, under its roster id and in time order by file name. This is the only place that shows which team voted how, so keep it to the Commissioner. Deleting files there removes votes: do it only for test data, or to remove a vote cast under the wrong team.
+To audit a poll, open the Vercel project, then Storage, then the Blob store, and browse `polls/<poll id>/`. Every ballot a team ever submitted is there, under its roster id and in time order by file name. This is the only place that shows which team voted how, and from which IP address, so keep it to the Commissioner. Two teams voting from one address is worth a friendly question, not proof of anything: a household or an office shares one. Deleting files there removes votes: do it only for test data, or to remove a vote cast under the wrong team.
 
 ## The polls function
 
