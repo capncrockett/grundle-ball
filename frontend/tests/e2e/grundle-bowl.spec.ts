@@ -137,6 +137,37 @@ test.describe('Grundle Bowl Beta', () => {
             }
           }
         }
+        // On desktop the reward side's text sits centered in its tile. Measured
+        // on the text itself, since its container can stretch to the edges;
+        // a line's glyphs sit a little inside its line box, hence the slack.
+        if (window.innerWidth >= 768) {
+          for (const body of document.querySelectorAll<HTMLElement>(
+            '.card-compact .card-body:has(> .flex-1:not(.divide-y))',
+          )) {
+            const box = body.getBoundingClientRect();
+            if (box.width === 0) continue;
+            let top = Infinity;
+            let bottom = -Infinity;
+            const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+              if (!node.textContent?.trim()) continue;
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              const rect = range.getBoundingClientRect();
+              if (rect.height === 0) continue;
+              top = Math.min(top, rect.top);
+              bottom = Math.max(bottom, rect.bottom);
+            }
+            const style = getComputedStyle(body);
+            const above = top - (box.top + parseFloat(style.paddingTop));
+            const below = box.bottom - parseFloat(style.paddingBottom) - bottom;
+            if (Math.abs(above - below) > 6) {
+              found.push(
+                `A reward side is off center: ${above.toFixed(1)}px above, ${below.toFixed(1)}px below: ${body.textContent.slice(0, 40)}`,
+              );
+            }
+          }
+        }
         return found;
       });
     const problems = await measure();
