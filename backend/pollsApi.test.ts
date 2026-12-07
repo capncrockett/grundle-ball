@@ -507,3 +507,19 @@ test('question and option ids that share a name with built-in object properties 
   assert.equal(closed.voteCount, 2);
   assert.deepEqual(closed.results, { constructor: { tostring: 1, valueof: 0 } });
 });
+
+test('a ballot stored at exactly closesAt is not counted, as one sent then is refused', async () => {
+  const closesAt = '2026-12-10T12:00:00.000Z';
+  const dated: Poll = { ...openEnded, closesAt };
+  const { vote, detail, clock, store } = setup(new Date(closesAt), [dated]);
+  const ballot = { pollId: dated.id, rosterId: 1, answers: { adopt: ['yes'] } };
+  assert.equal((await vote(ballot)).status, 409);
+
+  // Stored before a PR added this closesAt, stamped at that same instant.
+  await store.save({ ...ballot, votedAt: closesAt });
+  await store.save({ ...ballot, rosterId: 2, votedAt: '2026-12-10T11:59:59.999Z' });
+  clock.at = AFTER;
+  const closed = await detail(dated.id);
+  assert.equal(closed.voteCount, 1);
+  assert.deepEqual(closed.results, { adopt: { yes: 1, no: 0, 'with-majority': 0 } });
+});

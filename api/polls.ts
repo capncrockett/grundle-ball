@@ -199,9 +199,10 @@ export function pollStatus(poll: Poll, now: Date): PollStatus {
 }
 
 /**
- * The ballots that count: from the league's rosters, and none after closesAt.
+ * The ballots that count: from the league's rosters, and none from closesAt on.
  * A Commissioner closes an open-ended poll by adding closesAt, which can be a
- * time already past by the time the change deploys.
+ * time already past by the time the change deploys. A vote at exactly
+ * closesAt is refused (pollStatus), so a stored one at that instant is not counted.
  */
 const countedFiles = (poll: Poll, files: BallotFile[]): BallotFile[] =>
   files.filter(
@@ -209,7 +210,7 @@ const countedFiles = (poll: Poll, files: BallotFile[]): BallotFile[] =>
       file.pollId === poll.id &&
       file.rosterId >= 1 &&
       file.rosterId <= poll.teamCount &&
-      (poll.closesAt === undefined || Date.parse(file.votedAt) <= Date.parse(poll.closesAt)),
+      (poll.closesAt === undefined || Date.parse(file.votedAt) < Date.parse(poll.closesAt)),
   );
 
 /** The answers a question accepts: its option ids, or a yes-no question's answers. */
