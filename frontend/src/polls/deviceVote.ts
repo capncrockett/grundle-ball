@@ -5,6 +5,7 @@
 // cast a vote keeps it, so its voter can see and change it there. Nothing
 // here leaves the device.
 
+import { own } from './own';
 import type { Poll, PollAnswers } from './types';
 
 /** The team this browser last voted as, offered first next time. */
@@ -40,7 +41,7 @@ export function readDeviceVote(poll: Poll): DeviceVote | null {
     // Only answers to this poll's questions, in case its questions changed.
     const kept: PollAnswers = {};
     for (const question of poll.questions) {
-      const chosen = answers[question.id];
+      const chosen = own(answers, question.id);
       if (Array.isArray(chosen) && chosen.every((value) => typeof value === 'string')) {
         kept[question.id] = chosen;
       }

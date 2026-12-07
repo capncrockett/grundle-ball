@@ -89,4 +89,19 @@ describe('tallyChoice', () => {
   it('has no leader before any votes', () => {
     expect(tallyChoice(day, {}).leaders).toEqual([]);
   });
+
+  it('reads option ids that share a name with built-in object properties', () => {
+    const builtIns: ChoiceQuestion = {
+      ...day,
+      options: [
+        { id: 'constructor', label: 'Constructor' },
+        { id: 'to-string', label: 'toString' },
+      ],
+    };
+    // An empty total for "constructor" is 0, not the inherited Object function.
+    expect(tallyChoice(builtIns, {}).options.map((entry) => entry.votes)).toEqual([0, 0]);
+    expect(tallyChoice(builtIns, { constructor: 3 }).leaders.map((o) => o.id)).toEqual([
+      'constructor',
+    ]);
+  });
 });

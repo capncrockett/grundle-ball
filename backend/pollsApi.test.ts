@@ -465,3 +465,45 @@ test('a poll without closesAt stays open after every team votes, until a change 
   // Team 1's vote after closesAt does not count.
   assert.deepEqual(closed.results, { adopt: { yes: 2, no: 1, 'with-majority': 1 } });
 });
+
+test('question and option ids that share a name with built-in object properties work', async () => {
+  const builtIns: Poll = {
+    id: 'built-ins',
+    title: 'Built-in names',
+    opensAt: poll.opensAt,
+    closesAt: poll.closesAt,
+    teamCount: 12,
+    questions: [
+      {
+        id: 'constructor',
+        type: 'choice',
+        prompt: 'Pick one',
+        options: [
+          { id: 'tostring', label: 'A' },
+          { id: 'valueof', label: 'B' },
+        ],
+      },
+    ],
+  };
+  assert.deepEqual(validatePolls([builtIns]), [builtIns]);
+  // A ballot that leaves the question out is incomplete, not answered by Object.
+  assert.match(ballotProblem(builtIns, {}) ?? '', /Answer every question/);
+
+  const { vote, detail, clock, store } = setup(DURING, [builtIns]);
+  assert.equal(
+    (await vote({ pollId: builtIns.id, rosterId: 1, answers: { constructor: ['tostring'] } }))
+      .status,
+    201,
+  );
+  // A ballot stored before the question existed has no answer for it.
+  await store.save({
+    pollId: builtIns.id,
+    rosterId: 2,
+    votedAt: DURING.toISOString(),
+    answers: {},
+  });
+  clock.at = AFTER;
+  const closed = await detail(builtIns.id);
+  assert.equal(closed.voteCount, 2);
+  assert.deepEqual(closed.results, { constructor: { tostring: 1, valueof: 0 } });
+});

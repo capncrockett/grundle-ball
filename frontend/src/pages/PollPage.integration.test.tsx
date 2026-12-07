@@ -234,6 +234,44 @@ describe('PollPage', () => {
     expect(screen.getByRole('button', { name: 'Submit vote' })).toBeInTheDocument();
   });
 
+  it('renders and submits a question whose id shares a name with a built-in object property', async () => {
+    const poll = {
+      ...mockOpenPoll,
+      id: 'built-ins',
+      questions: [
+        {
+          id: 'constructor',
+          type: 'choice' as const,
+          prompt: 'Pick one',
+          options: [
+            { id: 'tostring', label: 'First' },
+            { id: 'valueof', label: 'Second' },
+          ],
+        },
+      ],
+    };
+    const posted: VoteRequest[] = [];
+    renderPoll(poll.id, {
+      [poll.id]: { ...mockOpenPollDetail, poll: { ...poll, status: 'open' } },
+    });
+    server.use(
+      http.post('*/api/polls', async ({ request }) => {
+        posted.push((await request.json()) as VoteRequest);
+        return HttpResponse.json({ votedAt: mockPollNow }, { status: 201 });
+      }),
+    );
+
+    const submit = await screen.findByRole('button', { name: 'Submit vote' });
+    selectTeam(3);
+    expect(submit).toBeDisabled();
+    fireEvent.click(screen.getByRole('radio', { name: 'First' }));
+    fireEvent.click(submit);
+    expect(await screen.findByText(/Vote recorded for/)).toBeInTheDocument();
+    expect(posted).toEqual([
+      { pollId: poll.id, rosterId: 3, answers: { constructor: ['tostring'] } },
+    ]);
+  });
+
   it('says so when there is no such poll', async () => {
     renderPoll('missing', {});
     expect(

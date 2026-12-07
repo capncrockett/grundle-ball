@@ -57,6 +57,13 @@ const MAX_BODY_LENGTH = 10_000;
 
 // --- Poll definitions -------------------------------------------------------
 
+/**
+ * The record's own value for a key. Ids such as constructor or toString are
+ * valid, and a plain lookup would find the inherited built-in instead.
+ */
+const own = <T>(record: Readonly<Partial<Record<string, T>>>, key: string): T | undefined =>
+  Object.hasOwn(record, key) ? record[key] : undefined;
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -218,7 +225,7 @@ export function ballotProblem(poll: Poll, answers: unknown): string | null {
   const unknown = Object.keys(answers).filter((key) => !questionIds.includes(key));
   if (unknown.length > 0) return `Unknown question: ${unknown.join(', ')}.`;
   for (const question of poll.questions) {
-    const chosen = answers[question.id];
+    const chosen = own(answers, question.id);
     if (!Array.isArray(chosen) || chosen.length === 0) {
       return `Answer every question ("${question.prompt}").`;
     }
@@ -345,8 +352,9 @@ export function countAnswers(poll: Poll, ballots: readonly StoredBallot[]): Poll
   for (const ballot of ballots) {
     for (const question of poll.questions) {
       const tally = counts[question.id];
-      for (const answer of ballot.answers[question.id] ?? []) {
-        if (answer in tally) tally[answer] += 1;
+      // A ballot from before a question was added has no answer for it.
+      for (const answer of own(ballot.answers, question.id) ?? []) {
+        if (Object.hasOwn(tally, answer)) tally[answer] += 1;
       }
     }
   }

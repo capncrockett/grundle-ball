@@ -5,6 +5,7 @@
 // are no true abstentions, and "I'm with the majority" joining the winning
 // explicit side when there is a clear winner.
 
+import { own } from './own';
 import type { ChoiceOption, ChoiceQuestion, PollThreshold, YesNoQuestion } from './types';
 
 /** Yes votes needed to pass, out of every team in the league. */
@@ -42,9 +43,9 @@ export function tallyYesNo(
   counts: AnswerCounts,
   teamCount: number,
 ): YesNoTally {
-  const yes = counts.yes ?? 0;
-  const no = counts.no ?? 0;
-  const withMajority = counts['with-majority'] ?? 0;
+  const yes = own(counts, 'yes') ?? 0;
+  const no = own(counts, 'no') ?? 0;
+  const withMajority = own(counts, 'with-majority') ?? 0;
   const delegatedTo = yes > no ? 'yes' : no > yes ? 'no' : null;
   const effectiveYes = yes + (delegatedTo === 'yes' ? withMajority : 0);
   const effectiveNo = no + (delegatedTo === 'no' ? withMajority : 0);
@@ -76,7 +77,10 @@ export type ChoiceTally = {
 };
 
 export function tallyChoice(question: ChoiceQuestion, counts: AnswerCounts): ChoiceTally {
-  const options = question.options.map((option) => ({ option, votes: counts[option.id] ?? 0 }));
+  const options = question.options.map((option) => ({
+    option,
+    votes: own(counts, option.id) ?? 0,
+  }));
   const most = Math.max(...options.map((entry) => entry.votes));
   const leaders =
     most > 0 ? options.filter((entry) => entry.votes === most).map((entry) => entry.option) : [];

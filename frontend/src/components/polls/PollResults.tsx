@@ -4,6 +4,7 @@
 // shows totals only, never which team chose what. Shown once a poll closes,
 // or while it is open when the poll sets resultsWhileOpen.
 
+import { own } from '../../polls/own';
 import { tallyChoice, tallyYesNo } from '../../polls/tally';
 import type { PollCounts, PollQuestion, PollWithStatus } from '../../polls/types';
 
@@ -109,7 +110,7 @@ export function PollResults({ poll, results, voteCount }: PollResultsProps) {
             <h3 className="font-medium">{question.prompt}</h3>
             <QuestionResult
               question={question}
-              counts={results[question.id] ?? {}}
+              counts={own(results, question.id) ?? {}}
               open={poll.status === 'open'}
               teamCount={poll.teamCount}
               voteCount={voteCount}

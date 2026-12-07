@@ -26,6 +26,7 @@ import {
   rememberedTeam,
   type DeviceVote,
 } from '../polls/deviceVote';
+import { own } from '../polls/own';
 import type { PollAnswers, PollDetailResponse } from '../polls/types';
 import { mergeRostersAndUsersToTeams } from '../utils/sleeperTransforms';
 
@@ -107,7 +108,7 @@ export default function PollPage() {
   const selectedTeam = rosterId !== null ? teamsById.get(rosterId) : undefined;
   const myTeam = myVote ? teamsById.get(myVote.rosterId) : undefined;
   const changingMyVote = myVote !== null && myVote.rosterId === rosterId;
-  const complete = poll.questions.every((question) => (answers[question.id] ?? []).length > 0);
+  const complete = poll.questions.every((question) => (own(answers, question.id) ?? []).length > 0);
 
   async function onSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -219,7 +220,7 @@ export default function PollPage() {
               <PollQuestionField
                 key={question.id}
                 question={question}
-                value={answers[question.id] ?? []}
+                value={own(answers, question.id) ?? []}
                 onChange={(next) => {
                   setAnswers((current) => ({ ...current, [question.id]: next }));
                   setRecorded(null);
