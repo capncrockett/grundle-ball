@@ -35,8 +35,18 @@ async function listen(
   };
 }
 
-/** A fake protected deployment. Given the secret, it redirects elsewhere and sets the cookie. */
-async function deployment(elsewhere: string, setsCookie = true) {
+/**
+ * A fake protected deployment. Given the secret, it redirects elsewhere and
+ * sets the cookie. A request without the cookie is turned away with a 401, or
+ * with a redirect to a sign-in page on the other site that answers 200.
+ */
+async function deployment(
+  elsewhere: string,
+  {
+    setsCookie = true,
+    refusal = 'status',
+  }: { setsCookie?: boolean; refusal?: 'status' | 'sign-in' } = {},
+) {
   return listen(({ headers }) => {
     if (
       headers['x-vercel-protection-bypass'] === SECRET &&
@@ -50,7 +60,10 @@ async function deployment(elsewhere: string, setsCookie = true) {
         },
       };
     }
-    return { status: (headers.cookie ?? '').includes(COOKIE) ? 200 : 401 };
+    if ((headers.cookie ?? '').includes(COOKIE)) return { status: 200 };
+    return refusal === 'sign-in'
+      ? { status: 307, headers: { Location: `${elsewhere}/sign-in` } }
+      : { status: 401 };
   });
 }
 
@@ -134,11 +147,28 @@ test.describe('Vercel protection bypass setup', () => {
 
   test('fails when the cookie it was given does not open the deployment', async () => {
     const other = await listen(() => ({ status: 200 }));
-    const site = await deployment(other.origin, false);
+    const site = await deployment(other.origin, { setsCookie: false });
     try {
       await expect(
         saveVercelBypassState(site.origin, SECRET, test.info().outputPath('state.json')),
       ).rejects.toThrow(`Vercel's bypass cookie did not open ${site.origin}: HTTP 401`);
+    } finally {
+      await site.close();
+      await other.close();
+    }
+  });
+
+  test('fails when the deployment sends the cookie to a sign-in page instead of opening', async () => {
+    const other = await listen(() => ({ status: 200 }));
+    const site = await deployment(other.origin, { setsCookie: false, refusal: 'sign-in' });
+    const statePath = test.info().outputPath('state.json');
+    try {
+      await expect(saveVercelBypassState(site.origin, SECRET, statePath)).rejects.toThrow(
+        `Vercel's bypass cookie did not open ${site.origin}: HTTP 307`,
+      );
+      // The sign-in page's 200 is never reached, and no state is saved.
+      expect(other.seen).toEqual([]);
+      await expect(readFile(statePath, 'utf8')).rejects.toThrow(/ENOENT/);
     } finally {
       await site.close();
       await other.close();

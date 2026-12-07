@@ -14,6 +14,9 @@ import { request, type FullConfig } from '@playwright/test';
 // whatever the origin, so the secret goes on one request with redirects off.
 // A second context with no secret then opens the deployment on the cookie
 // alone: that proves the cookie works, and only that context's state is saved.
+// It follows no redirect either. A protected deployment can turn a request
+// away by redirecting to a sign-in page, and that page answers 200, so only
+// the deployment's own 2xx counts.
 
 const SECRET_HEADER = 'x-vercel-protection-bypass';
 
@@ -48,7 +51,7 @@ export async function saveVercelBypassState(
 
   const check = await request.newContext({ baseURL, storageState: withCookie });
   try {
-    const response = await check.get('/');
+    const response = await check.get('/', { maxRedirects: 0 });
     if (!response.ok()) {
       throw new Error(
         `Vercel's bypass cookie did not open ${baseURL}: HTTP ${response.status().toString()}`,
