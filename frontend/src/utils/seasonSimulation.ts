@@ -18,7 +18,13 @@ export type SimulationTeam = {
   scores: number[];
 };
 
-export type SimulationGame = { homeTeamId: number; awayTeamId: number };
+export type ScoreForecast = { mean: number; sd: number };
+
+export type SimulationGame = {
+  homeTeamId: number;
+  awayTeamId: number;
+  forecast?: { home: ScoreForecast; away: ScoreForecast };
+};
 
 /**
  * Rearranges `order` (team indexes, in input order) into final seed order
@@ -107,7 +113,7 @@ const createNormal = (random: () => number): (() => number) => {
   };
 };
 
-const scoreModels = (teams: SimulationTeam[]): { mean: number; sd: number }[] => {
+const scoreModels = (teams: SimulationTeam[]): ScoreForecast[] => {
   const all = teams.flatMap((team) => team.scores);
   const leagueMean = mean(all);
   const leagueSd = stdDev(all);
@@ -188,15 +194,20 @@ export function playOutSeason<G extends SimulationGame>({
       const home = teamIndex.get(game.homeTeamId);
       const away = teamIndex.get(game.awayTeamId);
       if (home === undefined || away === undefined) return;
-      const homeModel = models[home];
-      const awayModel = models[away];
-      const homeScore = Math.max(0, homeModel.mean + homeModel.sd * normal());
-      const awayScore = Math.max(0, awayModel.mean + awayModel.sd * normal());
+      const homeModel = game.forecast?.home ?? models[home];
+      const awayModel = game.forecast?.away ?? models[away];
+      const minimum = game.forecast ? -Infinity : 0;
+      const homeScore = Math.max(minimum, homeModel.mean + homeModel.sd * normal());
+      const awayScore = Math.max(minimum, awayModel.mean + awayModel.sd * normal());
       points[home] += homeScore;
       points[away] += awayScore;
-      const homeWon = homeScore >= awayScore;
-      winPoints[homeWon ? home : away] += 1;
-      homeWins[run * remainingGames.length + game.index] = homeWon ? 1 : 0;
+      // A tied live matchup credits neither roster with a win.
+      if (homeScore > awayScore || (!game.forecast && homeScore === awayScore)) {
+        winPoints[home] += 1;
+        homeWins[run * remainingGames.length + game.index] = 1;
+      } else if (awayScore > homeScore) {
+        winPoints[away] += 1;
+      }
     });
 
     seedOrder(order, winPoints, points);

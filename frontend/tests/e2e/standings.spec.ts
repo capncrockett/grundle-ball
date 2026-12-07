@@ -50,22 +50,57 @@ test.describe('Standings page during the regular season', () => {
     );
     // Anchored so it never also matches the /users, /rosters, or /matchups sub-paths.
     await page.route(new RegExp(`/league/${LEAGUE_ID}(\\?.*)?$`), (route) =>
-      route.fulfill({ json: mockSleeperLeague }),
+      route.fulfill({
+        json: { ...mockSleeperLeague, league_id: LEAGUE_ID, scoring_settings: { pass_yd: 0.04 } },
+      }),
     );
-    // Thirteen scored weeks plus the final week's pairings, so the odds load.
+    // Thirteen scored weeks and one current starter per roster in Week 14.
     await page.route(`**/league/${LEAGUE_ID}/matchups/**`, (route) => {
       const week = Number(new URL(route.request().url()).pathname.split('/').pop());
       const rows = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((rosterId) => ({
         roster_id: rosterId,
         matchup_id: Math.ceil(rosterId / 2),
-        points: week === 14 ? 0 : 140 - rosterId * 4,
-        starters: [],
-        players: [],
+        points: week === 14 ? 50 + rosterId : 140 - rosterId * 4,
+        starters: [String(rosterId)],
+        players: [String(rosterId)],
+        starters_points: [50 + rosterId],
       }));
       return route.fulfill({ json: rows });
     });
+    await page.route('**/football/nfl/scoreboard?**', (route) =>
+      route.fulfill({
+        json: {
+          season: { year: 2025 },
+          week: { number: 14 },
+          events: [
+            {
+              competitions: [
+                {
+                  competitors: [{ team: { abbreviation: 'KC' } }, { team: { abbreviation: 'LV' } }],
+                  status: {
+                    period: 2,
+                    clock: 0,
+                    type: { name: 'STATUS_IN_PROGRESS', state: 'in', completed: false },
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+    await page.route('**/projections/nfl/2025/14?**', (route) =>
+      route.fulfill({
+        json: mockSleeperRosters.map(({ roster_id }) => ({
+          player_id: String(roster_id),
+          team: 'KC',
+          stats: { pass_yd: 2000 },
+        })),
+      }),
+    );
     await page.goto('/standings');
 
+    await expect(page.getByText(/Live estimate · Week 14/)).toBeVisible();
     await expect(page.getByRole('list', { name: 'Outlook key' })).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Outlook', exact: true })).toBeVisible();
     const bars = page.getByRole('button', { name: /outlook:/ });

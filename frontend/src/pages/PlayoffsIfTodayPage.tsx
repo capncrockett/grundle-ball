@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useReducer, useState } from 'react';
 import { getLeague, getLeagueRosters, getLeagueUsers, getNFLState } from '../api/sleeper';
 import { mergeRostersAndUsersToTeams, computeSeeds } from '../utils/sleeperTransforms';
 import { applyGameOutcomesToBracket } from '../bracket/state';
@@ -19,6 +19,8 @@ import {
   regularSeasonWeeksFor,
 } from '../utils/grundleSeedRanges';
 import { loadCompletedScores, simulateGrundleSeason } from '../utils/grundleOdds';
+import { useGrundleLiveWeek } from '../utils/useGrundleLiveWeek';
+import type { SleeperLeague } from '../api/sleeper';
 import { PlayoffRacePanels } from '../components/PlayoffRacePanels';
 import { buildPlayoffNarratives } from './narratives.tsx';
 
@@ -156,6 +158,9 @@ function PlayoffsIfTodayPage() {
   const [selectedTeamId, setSelectedTeamId] = useState<number | null>(null);
   const [mode, setMode] = useState<BracketMode>('score');
   const [currentWeek, setCurrentWeek] = useState<number | null>(null);
+  const [league, setLeague] = useState<SleeperLeague | null>(null);
+  const [revision, reloadPlayoffs] = useReducer((revision: number) => revision + 1, 0);
+  const liveWeek = useGrundleLiveWeek(league, teams, reloadPlayoffs);
   const [regularSeasonWeeks, setRegularSeasonWeeks] = useState<number>(14);
   const [remainingGames, setRemainingGames] = useState<ScheduledGame[] | null>(null);
   const [completedScores, setCompletedScores] = useState<Map<number, number[]> | null>(null);
@@ -168,6 +173,7 @@ function PlayoffsIfTodayPage() {
       remainingGames,
       completedScores,
       regularSeasonWeeks,
+      { liveWeek },
     );
     return buildPlayoffNarratives(
       teams,
@@ -175,7 +181,15 @@ function PlayoffsIfTodayPage() {
       computeGrundleSeedRanges(teams, remainingGames, regularSeasonWeeks),
       simulation.scheduleComplete ? simulation.outlooks : undefined,
     );
-  }, [teams, currentWeek, hasCompletedGame, remainingGames, completedScores, regularSeasonWeeks]);
+  }, [
+    teams,
+    currentWeek,
+    hasCompletedGame,
+    remainingGames,
+    completedScores,
+    regularSeasonWeeks,
+    liveWeek,
+  ]);
 
   useEffect(() => {
     let cancelled = false;
@@ -194,6 +208,7 @@ function PlayoffsIfTodayPage() {
         // Race claims need the current week of this league's own season.
         setCurrentWeek(nflState?.season === league.season ? nflState.week : null);
         const totalWeeks = regularSeasonWeeksFor(league);
+        setLeague(league);
         setRegularSeasonWeeks(totalWeeks);
 
         const merged = mergeRostersAndUsersToTeams(rosters, users, league);
@@ -225,7 +240,7 @@ function PlayoffsIfTodayPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [revision]);
 
   // Slots are now managed by state and set in the useEffect
 
@@ -279,7 +294,7 @@ function PlayoffsIfTodayPage() {
         </div>
       </div>
 
-      <PlayoffRacePanels narratives={narratives} />
+      <PlayoffRacePanels narratives={narratives} liveWeek={liveWeek} />
 
       {pvpInfo && (
         <div className="card bg-base-200 shadow-md">

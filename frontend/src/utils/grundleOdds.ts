@@ -8,6 +8,7 @@
 import { getLeagueMatchupsForWeek } from '../api/sleeper';
 import type { Team } from '../models/fantasy';
 import { gamesPlayed } from './grundleSeedRanges';
+import type { GrundleLiveWeek } from './grundleLiveWeek';
 import {
   playOutSeason,
   withheldSimulation,
@@ -117,13 +118,20 @@ export function simulateGrundleSeason(
   remainingGames: ScheduledGame[] | null,
   completedScores: Map<number, number[]> | null,
   regularSeasonWeeks: number,
-  options: SimulationOptions = {},
+  options: SimulationOptions & { liveWeek?: GrundleLiveWeek | null } = {},
 ): GrundleSimulation {
   const teamIds = teams.map((team) => team.sleeperRosterId);
-  const games = (remainingGames ?? []).map(({ teamA, teamB }) => ({
-    homeTeamId: teamA,
-    awayTeamId: teamB,
-  }));
+  const { liveWeek, ...sampling } = options;
+  const applyLive = liveWeek && teams.every((team) => gamesPlayed(team) + 1 === liveWeek.week);
+  const games = (remainingGames ?? []).map(({ teamA, teamB, week }) => {
+    const home = applyLive && week === liveWeek.week ? liveWeek.byRoster.get(teamA) : undefined;
+    const away = applyLive && week === liveWeek.week ? liveWeek.byRoster.get(teamB) : undefined;
+    return {
+      homeTeamId: teamA,
+      awayTeamId: teamB,
+      ...(home && away ? { forecast: { home, away } } : {}),
+    };
+  });
   const remainingByTeam = new Map(
     teams.map((team) => [
       team.sleeperRosterId,
@@ -152,6 +160,6 @@ export function simulateGrundleSeason(
     seedOrder: grundleSeedOrder(teams),
     playoffTeamCount: GRUNDLE_PLAYOFF_TEAMS,
     playoffByeCount: GRUNDLE_BYE_SEEDS,
-    ...options,
+    ...sampling,
   });
 }

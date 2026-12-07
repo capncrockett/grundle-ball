@@ -130,6 +130,64 @@ describe('simulateGrundleSeason', () => {
   const scores = scoresFor(teams, 12, random);
   const sim = simulateGrundleSeason(teams, remaining, scores, 14, { runs: 3000 });
 
+  it('counts a live score toward both the win and the points-for seed', () => {
+    const finalTeams = computeSeeds(
+      [
+        [1, 12, 1500, 1],
+        [2, 11, 1490, 2],
+        [3, 10, 1480, 3],
+        [4, 9, 1430, 1],
+        [5, 8, 1400, 2],
+        [6, 5, 1350, 3],
+        [7, 4, 1310, 1],
+        [8, 3, 1000, 2],
+        [9, 3, 980, 3],
+        [10, 2, 960, 1],
+        [11, 2, 940, 2],
+        [12, 1, 920, 3],
+      ].map(([id, wins, pointsFor, division]) =>
+        makeTeam(id, wins, 13 - wins, pointsFor, division),
+      ),
+    );
+    const games = pairsFor([
+      [1, 2],
+      [3, 4],
+      [5, 6],
+      [7, 8],
+      [9, 10],
+      [11, 12],
+    ]).map((game) => ({ ...game, week: 14 }));
+    const liveWeek = {
+      week: 14,
+      updatedAt: 0,
+      byRoster: new Map(
+        finalTeams.map(({ sleeperRosterId: id }) => [id, { mean: id === 7 ? 151 : 100, sd: 0 }]),
+      ),
+    };
+    const history = scoresFor(finalTeams, 13, createRandom(7));
+    const options = { liveWeek, runs: 100 };
+    const live = simulateGrundleSeason(finalTeams, games, history, 14, options);
+
+    expect(live.outlooks.get(7)?.seedOdds[5]).toBe(1);
+    expect(live.outlooks.get(7)?.projectedWins).toBe(5);
+    expect(live.outlooks.get(6)?.playoffOdds).toBe(0);
+    // A settled tie credits neither team with a win.
+    expect(live.outlooks.get(5)?.projectedWins).toBe(8);
+    expect(live.outlooks.get(6)?.projectedWins).toBe(5);
+
+    const next = games.map((game) => ({ ...game, week: 15 }));
+    const postedTeams = computeSeeds(
+      finalTeams.map((team) => ({
+        ...team,
+        record: { ...team.record, losses: team.record.losses + 1 },
+      })),
+    );
+    const posted = scoresFor(postedTeams, 14, createRandom(7));
+    const refreshed = simulateGrundleSeason(postedTeams, next, posted, 15, options);
+    const baseline = simulateGrundleSeason(postedTeams, next, posted, 15, { runs: 100 });
+    expect(refreshed).toEqual(baseline);
+  });
+
   it('is deterministic for the same inputs', () => {
     const again = simulateGrundleSeason(teams, remaining, scores, 14, { runs: 3000 });
     expect([...again.outlooks.values()]).toEqual([...sim.outlooks.values()]);

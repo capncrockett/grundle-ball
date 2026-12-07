@@ -8,7 +8,7 @@
 // mirrors the current standings, so Live shows a notice instead and the page
 // opens on If Today. Once the regular season is final, it opens on Live.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useReducer, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   getLeague,
@@ -40,6 +40,7 @@ import {
   regularSeasonWeeksFor,
 } from '../utils/grundleSeedRanges';
 import { loadCompletedScores, simulateGrundleSeason } from '../utils/grundleOdds';
+import { useGrundleLiveWeek } from '../utils/useGrundleLiveWeek';
 import { PlayoffsNotLiveNotice } from '../components/common/PlayoffsNotLiveNotice';
 import { LEAGUE_ID } from '../config/league';
 
@@ -59,6 +60,8 @@ export default function PlayoffsPage() {
   const [losers, setLosers] = useState<ResolvedBracketMatchup[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [revision, reloadPlayoffs] = useReducer((revision: number) => revision + 1, 0);
+  const liveWeek = useGrundleLiveWeek(league, teams, reloadPlayoffs);
 
   useEffect(() => {
     let cancelled = false;
@@ -118,7 +121,7 @@ export default function PlayoffsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [revision]);
 
   const teamsById = useMemo(() => {
     const map = new Map<number, Team>();
@@ -162,6 +165,7 @@ export default function PlayoffsPage() {
       remainingGames,
       completedScores,
       regularSeasonWeeks,
+      { liveWeek },
     );
     return buildPlayoffNarratives(
       seededTeams,
@@ -176,6 +180,7 @@ export default function PlayoffsPage() {
     remainingGames,
     completedScores,
     regularSeasonWeeks,
+    liveWeek,
   ]);
   const supportsPreview = playoffTeams === 6;
   // Without a preview to fall back on, Live (and its notice) is the only view.
@@ -232,7 +237,7 @@ export default function PlayoffsPage() {
             <div className="alert">Not enough teams to seed the six-team playoff preview.</div>
           ) : (
             <>
-              <PlayoffRacePanels narratives={narratives} />
+              <PlayoffRacePanels narratives={narratives} liveWeek={liveWeek} />
               <SleeperBracketBoard
                 title="Projected Championship Bracket"
                 subtitle="Seeds 1-6 - projected weekly averages"

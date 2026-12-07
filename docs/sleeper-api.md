@@ -47,7 +47,9 @@ The checked-in IDs seed Draft Intel's "Mock Drafts to include" field. A user can
 https://api.sleeper.com/projections/nfl/<season>/<week>?season_type=regular
 ```
 
-No current page calls the weekly function, and `LiveMatchData` does not contain projections or win probability. Work required before enabling those features is tracked in `ROADMAP.md`.
+The standings and playoff race odds use the weekly feed during the current regular-season week. The browser combines these player projections with Sleeper matchup points and the ESPN game clock, applying the league's scoring settings. The public matchup endpoint supplies actual points, while Sleeper's web app calculates its live projected totals and win percentages from the underlying data. Grundle Ball uses the same team-score spread for the live week in its season simulation.
+
+`LiveMatchData` still contains actual scores and starter completion for the Matchups page. The weekly projections feed is public and undocumented, so unavailable inputs leave the historical season estimate in place.
 
 Draft Intel calls a season-level feed through `getIdp1QbAdp()`:
 

@@ -1,6 +1,8 @@
 import { Fragment, type ReactNode } from 'react';
 import type { NarrativeOdds, PlayoffNarratives } from '../pages/narratives';
 import { DEFAULT_SIMULATION_RUNS } from '../utils/seasonSimulation';
+import type { GrundleLiveWeek } from '../utils/grundleLiveWeek';
+import { LiveOutlookStatus } from './common/LiveOutlookStatus';
 
 // Shown in the panel header so the odds stay visible while it is collapsed.
 function RaceOddsLine({ odds }: { odds: NarrativeOdds }) {
@@ -60,10 +62,21 @@ function NarrativeAccordion({ title, subtitle, children }: NarrativeAccordionPro
   );
 }
 
-export function PlayoffRacePanels({ narratives }: { narratives: PlayoffNarratives | null }) {
+export function PlayoffRacePanels({
+  narratives,
+  liveWeek,
+}: {
+  narratives: PlayoffNarratives | null;
+  liveWeek?: GrundleLiveWeek | null;
+}) {
   if (!narratives) return null;
   return (
     <div className="grid items-start gap-3 lg:grid-cols-3">
+      {liveWeek && (narratives.bubble?.odds || narratives.bye?.odds) && (
+        <div className="lg:col-span-3">
+          <LiveOutlookStatus {...liveWeek} />
+        </div>
+      )}
       {narratives.bubble && (
         <NarrativeAccordion
           title={narratives.bubble.heading}
