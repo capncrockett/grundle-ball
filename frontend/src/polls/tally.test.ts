@@ -1,8 +1,8 @@
 import { requiredYes, tallyChoice, tallyYesNo } from './tally';
-import type { Ballot, ChoiceQuestion, YesNoQuestion } from './types';
+import type { ChoiceQuestion, YesNoQuestion } from './types';
 
-// SYNTHETIC ballots for a 12-team league.
-const league = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+// SYNTHETIC totals for a 12-team league.
+const TEAMS = 12;
 
 const rule: YesNoQuestion = {
   id: 'adopt',
@@ -12,25 +12,11 @@ const rule: YesNoQuestion = {
   withMajority: true,
 };
 
-const ballots = (answers: Record<number, string[]>): Ballot[] =>
-  Object.entries(answers).map(([rosterId, picked]) => ({
-    rosterId: Number(rosterId),
-    votedAt: '2026-12-08T12:00:00.000Z',
-    changes: 0,
-    answers: { adopt: picked, day: picked },
-  }));
-
-const votes = (yes: number, no: number, withMajority = 0): Ballot[] =>
-  ballots(
-    Object.fromEntries(
-      league
-        .slice(0, yes + no + withMajority)
-        .map((id, index) => [
-          id,
-          [index < yes ? 'yes' : index < yes + no ? 'no' : 'with-majority'],
-        ]),
-    ),
-  );
+const votes = (yes: number, no: number, withMajority = 0) => ({
+  yes,
+  no,
+  'with-majority': withMajority,
+});
 
 describe('requiredYes', () => {
   it('counts every team in the league, as the constitution does', () => {
@@ -44,42 +30,36 @@ describe('requiredYes', () => {
 
 describe('tallyYesNo', () => {
   it('passes with enough yes votes and reads like the vote history', () => {
-    const tally = tallyYesNo(rule, votes(10, 2), league);
+    const tally = tallyYesNo(rule, votes(10, 2), TEAMS);
     expect(tally.passed).toBe(true);
     expect(tally.summary).toBe('Passed 10-2 (9 needed)');
   });
 
   it('gives "with the majority" votes to the explicit leader', () => {
-    const tally = tallyYesNo(rule, votes(6, 3, 3), league);
+    const tally = tallyYesNo(rule, votes(6, 3, 3), TEAMS);
     expect(tally.delegatedTo).toBe('yes');
     expect([tally.effectiveYes, tally.effectiveNo]).toEqual([9, 3]);
     expect(tally.passed).toBe(true);
 
     // Reads like the Keeper Bowl vote in the constitution: 8-4 effective, 9 required.
-    const short = tallyYesNo(rule, votes(5, 4, 3), league);
+    const short = tallyYesNo(rule, votes(5, 4, 3), TEAMS);
     expect([short.effectiveYes, short.effectiveNo]).toEqual([8, 4]);
     expect(short.summary).toBe('Failed: 8-4 effective tally; 9 required');
   });
 
   it('leaves delegated votes out on an explicit tie, so the proposal fails', () => {
-    const tally = tallyYesNo(rule, votes(5, 5, 2), league);
+    const tally = tallyYesNo(rule, votes(5, 5, 2), TEAMS);
     expect(tally.delegatedTo).toBeNull();
     expect(tally.passed).toBe(false);
     expect(tally.summary).toBe('Failed: 5-5 explicit tie; delegated votes could not resolve');
   });
 
-  it('counts a missing vote against passage and ignores teams outside the league', () => {
+  it('counts a missing vote against passage', () => {
     const unanimous = { ...rule, threshold: 'unanimous' as const };
-    expect(tallyYesNo(unanimous, votes(11, 0), league).summary).toBe(
+    expect(tallyYesNo(unanimous, votes(11, 0), TEAMS).summary).toBe(
       'Failed: 11-0 effective tally; 12 required',
     );
-    const outsider: Ballot = {
-      rosterId: 99,
-      votedAt: '2026-12-08T12:00:00.000Z',
-      changes: 0,
-      answers: { adopt: ['yes'] },
-    };
-    expect(tallyYesNo(rule, [...votes(8, 0), outsider], league).effectiveYes).toBe(8);
+    expect(tallyYesNo(rule, {}, TEAMS).summary).toBe('Failed: 0-0 effective tally; 9 required');
   });
 });
 
@@ -96,21 +76,17 @@ describe('tallyChoice', () => {
     maxChoices: 2,
   };
 
-  it('lists who picked each option and the leaders, ties included', () => {
-    const tally = tallyChoice(
-      day,
-      ballots({ 1: ['aug-22', 'sep-5'], 2: ['sep-5'], 3: ['aug-22'], 99: ['aug-29'] }),
-      league,
-    );
-    expect(tally.options.map((entry) => [entry.option.id, entry.rosterIds])).toEqual([
-      ['aug-22', [1, 3]],
-      ['aug-29', []],
-      ['sep-5', [1, 2]],
+  it('totals each option and finds the leaders, ties included', () => {
+    const tally = tallyChoice(day, { 'aug-22': 2, 'aug-29': 0, 'sep-5': 2 });
+    expect(tally.options.map((entry) => [entry.option.id, entry.votes])).toEqual([
+      ['aug-22', 2],
+      ['aug-29', 0],
+      ['sep-5', 2],
     ]);
     expect(tally.leaders.map((option) => option.id)).toEqual(['aug-22', 'sep-5']);
   });
 
   it('has no leader before any votes', () => {
-    expect(tallyChoice(day, [], league).leaders).toEqual([]);
+    expect(tallyChoice(day, {}).leaders).toEqual([]);
   });
 });

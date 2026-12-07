@@ -1,8 +1,9 @@
 // frontend/src/pages/PollPage.tsx
 //
-// One league poll: the ballot while it is open, who has voted and when, and
-// the results. Teams are picked on trust, so the page shows every team's
-// latest vote time; a vote cast under the wrong team stands out.
+// One league poll: the ballot while it is open, how many teams have voted,
+// and the results. Votes are anonymous: the polls function reports only the
+// count and the answer totals, so this page cannot show which teams voted or
+// how. The browser that cast a vote remembers it, so its voter can see it.
 
 import { useCallback, useEffect, useState, type SubmitEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -19,23 +20,17 @@ import {
   paragraphs,
   pollWindow,
 } from '../polls/format';
+import {
+  readDeviceVote,
+  rememberDeviceVote,
+  rememberedTeam,
+  type DeviceVote,
+} from '../polls/deviceVote';
 import type { PollAnswers, PollDetailResponse } from '../polls/types';
 import { mergeRostersAndUsersToTeams } from '../utils/sleeperTransforms';
 
-/** The team this browser last voted as, offered first next time. */
-export const POLL_TEAM_STORAGE_KEY = 'grundle-ball:poll-team';
-
-function rememberedTeam(): number | null {
-  try {
-    const stored = Number(window.localStorage.getItem(POLL_TEAM_STORAGE_KEY));
-    return Number.isInteger(stored) && stored > 0 ? stored : null;
-  } catch {
-    return null;
-  }
-}
-
-const changesNote = (changes: number): string =>
-  changes === 0 ? '' : changes === 1 ? ' (changed once)' : ` (changed ${changes.toString()} times)`;
+const teamsVoted = (count: number, teamCount: number): string =>
+  `${count.toString()} of ${teamCount.toString()} teams ${count === 1 ? 'has' : 'have'} voted.`;
 
 export default function PollPage() {
   const { pollId = '' } = useParams();
@@ -47,6 +42,7 @@ export default function PollPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [recorded, setRecorded] = useState<{ teamName: string; votedAt: string } | null>(null);
+  const [myVote, setMyVote] = useState<DeviceVote | null>(null);
 
   const refresh = useCallback(async () => {
     setDetail(await getPoll(pollId));
@@ -64,6 +60,10 @@ export default function PollPage() {
         ]);
         if (cancelled) return;
         setDetail(poll);
+        const mine = readDeviceVote(poll.poll);
+        setMyVote(mine);
+        setAnswers(mine?.answers ?? {});
+        if (mine) setRosterId(mine.rosterId);
         setTeams(
           mergeRostersAndUsersToTeams(rosters, users, league).sort((a, b) =>
             a.teamName.localeCompare(b.teamName),
@@ -102,16 +102,11 @@ export default function PollPage() {
     );
   }
 
-  const { poll, ballots, resultsVisible } = detail;
+  const { poll, voteCount, results } = detail;
   const teamsById = new Map(teams.map((team) => [team.sleeperRosterId, team]));
-  // In the order teams voted.
-  const leagueBallots = ballots
-    .filter((ballot) => teamsById.has(ballot.rosterId))
-    .sort((a, b) => Date.parse(a.votedAt) - Date.parse(b.votedAt));
-  const votedIds = new Set(leagueBallots.map((ballot) => ballot.rosterId));
-  const waiting = teams.filter((team) => !votedIds.has(team.sleeperRosterId));
   const selectedTeam = rosterId !== null ? teamsById.get(rosterId) : undefined;
-  const selectedBallot = leagueBallots.find((ballot) => ballot.rosterId === rosterId);
+  const myTeam = myVote ? teamsById.get(myVote.rosterId) : undefined;
+  const changingMyVote = myVote !== null && myVote.rosterId === rosterId;
   const complete = poll.questions.every((question) => (answers[question.id] ?? []).length > 0);
 
   async function onSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -132,13 +127,11 @@ export default function PollPage() {
       setSubmitting(false);
       return;
     }
-    try {
-      window.localStorage.setItem(POLL_TEAM_STORAGE_KEY, selectedTeam.sleeperRosterId.toString());
-    } catch {
-      // Remembering the team is a convenience; the vote counts without it.
-    }
+    const vote = { rosterId: selectedTeam.sleeperRosterId, votedAt, answers };
+    rememberDeviceVote(poll.id, vote);
+    setMyVote(vote);
     setRecorded({ teamName: selectedTeam.teamName, votedAt });
-    // The vote is in; a failed refresh only leaves the turnout list a step behind.
+    // The vote is in; a failed refresh only leaves the vote count a step behind.
     await refresh().catch((err: unknown) => {
       console.error(err);
     });
@@ -211,13 +204,15 @@ export default function PollPage() {
                 ))}
               </select>
               <span className="text-xs text-base-content/60">
-                Pick your own team. Everyone can see which teams have voted and when.
+                Pick your own team. Votes are anonymous: the site shows only how many teams have
+                voted, and the totals {poll.resultsWhileOpen ? 'so far' : 'once the poll closes'}.
               </span>
             </label>
-            {selectedBallot && (
+            {myVote && !recorded && (
               <p className="text-sm" role="status">
-                {selectedTeam?.teamName} voted {formatPollTime(selectedBallot.votedAt)}. Voting
-                again replaces that vote until the poll closes.
+                You voted from this device as {myTeam?.teamName ?? 'your team'},{' '}
+                {formatPollTime(myVote.votedAt)}. Voting again replaces that vote until the poll
+                closes.
               </p>
             )}
             {poll.questions.map((question) => (
@@ -229,7 +224,7 @@ export default function PollPage() {
                   setAnswers((current) => ({ ...current, [question.id]: next }));
                   setRecorded(null);
                 }}
-                teamCount={teams.length}
+                teamCount={poll.teamCount}
               />
             ))}
             {submitError && (
@@ -250,7 +245,7 @@ export default function PollPage() {
                 className="btn btn-primary"
                 disabled={!selectedTeam || !complete || submitting}
               >
-                {submitting ? 'Submitting...' : selectedBallot ? 'Change vote' : 'Submit vote'}
+                {submitting ? 'Submitting...' : changingMyVote ? 'Change vote' : 'Submit vote'}
               </button>
             </div>
           </div>
@@ -258,42 +253,17 @@ export default function PollPage() {
       )}
 
       {poll.status !== 'upcoming' && (
-        <section aria-labelledby="poll-turnout" className="space-y-2">
-          <h2 id="poll-turnout" className="text-lg font-semibold">
-            Who has voted ({leagueBallots.length} of {teams.length})
-          </h2>
-          {leagueBallots.length > 0 ? (
-            <ul className="text-sm space-y-1">
-              {leagueBallots.map((ballot) => (
-                <li key={ballot.rosterId}>
-                  <span className="font-medium">{teamsById.get(ballot.rosterId)?.teamName}</span>{' '}
-                  <span className="text-base-content/60">
-                    {formatPollTime(ballot.votedAt)}
-                    {changesNote(ballot.changes)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-base-content/60">No votes yet.</p>
-          )}
-          {poll.status === 'open' && waiting.length > 0 && (
-            <p className="text-sm text-base-content/70">
-              <span className="font-medium">Waiting on:</span>{' '}
-              {waiting.map((team) => team.teamName).join(', ')}
-            </p>
-          )}
-        </section>
+        <p className="text-sm font-medium">{teamsVoted(voteCount, poll.teamCount)}</p>
       )}
 
-      {resultsVisible ? (
-        <PollResults poll={poll} ballots={leagueBallots} teams={teams} />
+      {results ? (
+        <PollResults poll={poll} results={results} voteCount={voteCount} />
       ) : (
         poll.status === 'open' && (
           <p className="text-sm text-base-content/70">
             {poll.closesAt === undefined
-              ? 'How each team voted appears once every team has voted.'
-              : `How each team voted appears when the poll closes, ${formatPollTime(poll.closesAt)}.`}
+              ? 'The totals appear when the Commissioner closes the poll.'
+              : `The totals appear when the poll closes, ${formatPollTime(poll.closesAt)}.`}
           </p>
         )
       )}

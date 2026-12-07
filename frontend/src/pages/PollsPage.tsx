@@ -65,7 +65,8 @@ export default function PollsPage() {
         <h1 className="text-2xl font-bold">Polls</h1>
         <p className="text-sm text-base-content/60">
           League votes and questions that happen outside Sleeper. Pick your team, vote, and change
-          your vote any time before the poll closes.
+          your vote any time before the poll closes. Votes are anonymous: the site shows only how
+          many teams have voted, and the totals.
         </p>
       </div>
 
@@ -113,7 +114,7 @@ export default function PollsPage() {
                         <p className="text-sm text-base-content/70">{pollWindow(poll)}</p>
                         {poll.status !== 'upcoming' && (
                           <p className="text-xs text-base-content/60">
-                            {votedLabel(poll.votedRosterIds.length)}
+                            {votedLabel(poll.voteCount)}
                           </p>
                         )}
                       </div>

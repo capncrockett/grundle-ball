@@ -1,15 +1,9 @@
 // frontend/src/test/fixtures/polls.ts
 //
-// SYNTHETIC polls and ballots for page and browser tests. Roster ids match the
-// Sleeper fixtures (1-12).
+// SYNTHETIC polls and vote totals for page and browser tests. Roster ids match
+// the Sleeper fixtures (1-12), a 12-team league.
 
-import type {
-  Ballot,
-  Poll,
-  PollDetailResponse,
-  PollStatus,
-  PollsResponse,
-} from '../../polls/types';
+import type { Poll, PollDetailResponse, PollStatus, PollsResponse } from '../../polls/types';
 
 export const mockPollNow = '2026-12-08T20:00:00.000Z';
 
@@ -19,6 +13,7 @@ export const mockOpenPoll = {
   description: 'The proposal fell one vote short in 2026.\n\nThis vote decides 2027.',
   opensAt: '2026-12-06T09:00:00-08:00',
   closesAt: '2026-12-13T21:00:00-08:00',
+  teamCount: 12,
   questions: [
     {
       id: 'adopt',
@@ -46,6 +41,7 @@ export const mockUpcomingPoll = {
   title: 'Trophy design',
   opensAt: '2026-12-20T09:00:00-08:00',
   closesAt: '2026-12-27T21:00:00-08:00',
+  teamCount: 12,
   questions: [
     {
       id: 'design',
@@ -68,7 +64,7 @@ export const mockClosedPoll = {
   closesAt: '2026-08-08T21:00:00-07:00',
 } satisfies Poll;
 
-// SYNTHETIC: open until each of the 12 teams has voted, so it has no closesAt.
+// No closesAt: open until the Commissioner closes it.
 export const mockOpenEndedPoll = {
   id: 'rookie-draft-order',
   title: 'Rookie draft order',
@@ -82,59 +78,35 @@ const withStatus = (poll: Poll, status: PollStatus) => ({ ...poll, status });
 export const mockPollsResponse: PollsResponse = {
   now: mockPollNow,
   polls: [
-    {
-      ...withStatus(mockClosedPoll, 'closed'),
-      votedRosterIds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
-    },
-    { ...withStatus(mockUpcomingPoll, 'upcoming'), votedRosterIds: [] },
-    { ...withStatus(mockOpenPoll, 'open'), votedRosterIds: [2, 5] },
+    { ...withStatus(mockClosedPoll, 'closed'), voteCount: 11 },
+    { ...withStatus(mockUpcomingPoll, 'upcoming'), voteCount: 0 },
+    { ...withStatus(mockOpenPoll, 'open'), voteCount: 2 },
   ],
 };
 
-const at = (minutes: number) => new Date(Date.parse(mockPollNow) - minutes * 60_000).toISOString();
-
-/** Turnout only: answers stay hidden while the poll is open. */
+/** A count only: totals stay hidden while the poll is open. */
 export const mockOpenPollDetail: PollDetailResponse = {
   now: mockPollNow,
   poll: withStatus(mockOpenPoll, 'open'),
-  resultsVisible: false,
-  ballots: [
-    { rosterId: 2, votedAt: at(90), changes: 0 },
-    { rosterId: 5, votedAt: at(30), changes: 2 },
-  ],
+  voteCount: 2,
+  results: null,
 };
 
-// 5 yes, 3 no, 3 with the majority, and roster 12 did not vote: 8-3 effective
-// with 9 required, so it fails, much like the constitution's 2026 vote.
-const closedAnswers: Record<number, { adopt: string; weekends: string[] }> = {
-  1: { adopt: 'yes', weekends: ['aug-22'] },
-  2: { adopt: 'yes', weekends: ['aug-22', 'aug-29'] },
-  3: { adopt: 'yes', weekends: ['aug-29'] },
-  4: { adopt: 'yes', weekends: ['aug-22'] },
-  5: { adopt: 'yes', weekends: ['sep-5'] },
-  6: { adopt: 'no', weekends: ['aug-22'] },
-  7: { adopt: 'no', weekends: ['aug-29'] },
-  8: { adopt: 'no', weekends: ['sep-5'] },
-  9: { adopt: 'with-majority', weekends: ['aug-22'] },
-  10: { adopt: 'with-majority', weekends: ['aug-29'] },
-  11: { adopt: 'with-majority', weekends: ['aug-22'] },
-};
-
+// 11 of 12 teams voted: 5 yes, 3 no, and 3 with the majority, so 8-3
+// effective with 9 required. It fails, much like the constitution's 2026 vote.
 export const mockClosedPollDetail: PollDetailResponse = {
   now: mockPollNow,
   poll: withStatus(mockClosedPoll, 'closed'),
-  resultsVisible: true,
-  ballots: Object.entries(closedAnswers).map(([rosterId, { adopt, weekends }], index): Ballot => ({
-    rosterId: Number(rosterId),
-    votedAt: new Date(Date.parse('2026-08-02T16:00:00Z') + index * 3_600_000).toISOString(),
-    changes: 0,
-    answers: { adopt: [adopt], 'draft-weekend': weekends },
-  })),
+  voteCount: 11,
+  results: {
+    adopt: { yes: 5, no: 3, 'with-majority': 3 },
+    'draft-weekend': { 'aug-22': 6, 'aug-29': 4, 'sep-5': 2 },
+  },
 };
 
 export const mockUpcomingPollDetail: PollDetailResponse = {
   now: mockPollNow,
   poll: withStatus(mockUpcomingPoll, 'upcoming'),
-  resultsVisible: false,
-  ballots: [],
+  voteCount: 0,
+  results: null,
 };

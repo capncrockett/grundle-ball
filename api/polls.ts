@@ -2,24 +2,25 @@
 //
 // The league's polls, as a Vercel function (docs/polls.md).
 //
-//   GET  /api/polls           every poll, its status, and which teams have voted
-//   GET  /api/polls?id=<id>   one poll and each team's latest ballot; how teams
-//                             voted is included once results are visible
+//   GET  /api/polls           every poll, its status, and how many teams have voted
+//   GET  /api/polls?id=<id>   one poll, how many teams have voted, and the
+//                             answer totals once results are visible
 //   POST /api/polls           { pollId, rosterId, answers } records a ballot
 //
 // Poll definitions are the checked-in frontend/src/content/polls.json. Each
 // ballot is its own private Vercel Blob file, and a team's later ballot
 // replaces its earlier one in the count without deleting it, so every
-// submission stays on record. Teams are picked on trust; the page shows who
-// has voted and when, so a ballot cast for the wrong team gets noticed.
+// submission stays on record. Votes are anonymous to the league: responses
+// never say which teams voted, when, or how; only how many, and totals. The
+// Blob store keeps each ballot under its team, for the Commissioner.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { get, list, put } from '@vercel/blob';
 import type {
-  Ballot,
   Poll,
   PollAnswers,
+  PollCounts,
   PollDetailResponse,
   PollQuestion,
   PollsResponse,
@@ -32,8 +33,7 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 // A date and time with an explicit UTC offset, so a poll closes when its author meant.
 const ISO_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
 const THRESHOLDS: readonly PollThreshold[] = ['majority', 'three-quarters', 'unanimous'];
-// Sleeper roster ids run 1..total_rosters. Without a poll's teamCount the
-// function accepts any league size, and the page ignores ids outside the league.
+// Sleeper roster ids run 1..total_rosters; a poll's teamCount is its league's total_rosters.
 const MAX_ROSTER_ID = 32;
 const MAX_BODY_LENGTH = 10_000;
 
@@ -144,19 +144,13 @@ export function validatePolls(value: unknown): Poll[] {
       throw new Error(`${where}: closesAt must be after opensAt`);
     }
     if (
-      poll.teamCount !== undefined &&
-      (typeof poll.teamCount !== 'number' ||
-        !Number.isInteger(poll.teamCount) ||
-        poll.teamCount < 2 ||
-        poll.teamCount > MAX_ROSTER_ID)
+      typeof poll.teamCount !== 'number' ||
+      !Number.isInteger(poll.teamCount) ||
+      poll.teamCount < 2 ||
+      poll.teamCount > MAX_ROSTER_ID
     ) {
       throw new Error(
         `${where}: teamCount must be a whole number from 2 to ${String(MAX_ROSTER_ID)}`,
-      );
-    }
-    if (poll.closesAt === undefined && poll.teamCount === undefined) {
-      throw new Error(
-        `${where}: a poll without closesAt needs teamCount, to know when every team has voted`,
       );
     }
     if (poll.resultsWhileOpen !== undefined && typeof poll.resultsWhileOpen !== 'boolean') {
@@ -176,44 +170,32 @@ export function validatePolls(value: unknown): Poll[] {
   });
 }
 
-/**
- * When the last team voted in a poll with no closesAt: the latest of the
- * teams' first ballots, once every roster up to teamCount has one.
- */
-function lastTeamVotedAt(poll: Poll, files: readonly BallotFile[]): string | undefined {
-  if (poll.teamCount === undefined) return undefined;
-  const firstVote = new Map<number, number>();
-  for (const file of files) {
-    if (file.pollId !== poll.id || file.rosterId < 1 || file.rosterId > poll.teamCount) continue;
-    const at = Date.parse(file.votedAt);
-    firstVote.set(file.rosterId, Math.min(firstVote.get(file.rosterId) ?? at, at));
-  }
-  if (firstVote.size < poll.teamCount) return undefined;
-  return new Date(Math.max(...firstVote.values())).toISOString();
+/** Upcoming before opensAt, closed from closesAt, and open in between or with no closesAt. */
+export function pollStatus(poll: Poll, now: Date): PollStatus {
+  if (now.getTime() < Date.parse(poll.opensAt)) return 'upcoming';
+  if (poll.closesAt !== undefined && now.getTime() >= Date.parse(poll.closesAt)) return 'closed';
+  return 'open';
 }
 
-export type PollState = { status: PollStatus; closedAt?: string };
-
 /**
- * Upcoming before opensAt. A poll with closesAt closes then; one without
- * closes as soon as every team has voted, which needs its ballot files.
+ * The ballots that count: from the league's rosters, and none after closesAt.
+ * A Commissioner closes an open-ended poll by adding closesAt, which can be a
+ * time already past by the time the change deploys.
  */
-export function pollStatus(poll: Poll, now: Date, files: readonly BallotFile[] = []): PollState {
-  if (now.getTime() < Date.parse(poll.opensAt)) return { status: 'upcoming' };
-  if (poll.closesAt !== undefined) {
-    return now.getTime() >= Date.parse(poll.closesAt)
-      ? { status: 'closed', closedAt: poll.closesAt }
-      : { status: 'open' };
-  }
-  const closedAt = lastTeamVotedAt(poll, files);
-  return closedAt === undefined ? { status: 'open' } : { status: 'closed', closedAt };
-}
+const countedFiles = (poll: Poll, files: BallotFile[]): BallotFile[] =>
+  files.filter(
+    (file) =>
+      file.pollId === poll.id &&
+      file.rosterId >= 1 &&
+      file.rosterId <= poll.teamCount &&
+      (poll.closesAt === undefined || Date.parse(file.votedAt) <= Date.parse(poll.closesAt)),
+  );
 
-/** The ballots that count: none submitted after the poll closed. */
-const countedFiles = (files: BallotFile[], state: PollState): BallotFile[] =>
-  state.closedAt === undefined
-    ? files
-    : files.filter((file) => Date.parse(file.votedAt) <= Date.parse(state.closedAt as string));
+/** The answers a question accepts: its option ids, or a yes-no question's answers. */
+const answerIds = (question: PollQuestion): string[] =>
+  question.type === 'yes-no'
+    ? ['yes', 'no', ...(question.withMajority ? ['with-majority'] : [])]
+    : question.options.map((option) => option.id);
 
 /** Why these answers are not a complete ballot for the poll, or null when they are. */
 export function ballotProblem(poll: Poll, answers: unknown): string | null {
@@ -232,10 +214,7 @@ export function ballotProblem(poll: Poll, answers: unknown): string | null {
     ) {
       return `"${question.prompt}" has an invalid answer.`;
     }
-    const allowed =
-      question.type === 'yes-no'
-        ? ['yes', 'no', ...(question.withMajority ? ['with-majority'] : [])]
-        : question.options.map((option) => option.id);
+    const allowed = answerIds(question);
     const limit = question.type === 'yes-no' ? 1 : (question.maxChoices ?? 1);
     if (chosen.length > limit || !chosen.every((value) => allowed.includes(value as string))) {
       return `"${question.prompt}" has an invalid answer.`;
@@ -330,18 +309,34 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers },
   });
 
-/** Each team's latest submission, with how many it replaced. */
-function latestByTeam(files: BallotFile[]): { file: BallotFile; changes: number }[] {
-  const byTeam = new Map<number, BallotFile[]>();
-  for (const file of files) byTeam.set(file.rosterId, [...(byTeam.get(file.rosterId) ?? []), file]);
-  return [...byTeam.values()]
-    .map((teamFiles) => {
-      const sorted = [...teamFiles].sort(
-        (a, b) => Date.parse(a.votedAt) - Date.parse(b.votedAt) || a.key.localeCompare(b.key),
-      );
-      return { file: sorted[sorted.length - 1], changes: sorted.length - 1 };
-    })
-    .sort((a, b) => a.file.rosterId - b.file.rosterId);
+const isLater = (a: BallotFile, b: BallotFile): boolean =>
+  (Date.parse(a.votedAt) - Date.parse(b.votedAt) || a.key.localeCompare(b.key)) > 0;
+
+/** Each team's latest submission, the one that counts. */
+function latestByTeam(files: BallotFile[]): BallotFile[] {
+  const latest = new Map<number, BallotFile>();
+  for (const file of files) {
+    const current = latest.get(file.rosterId);
+    if (!current || isLater(file, current)) latest.set(file.rosterId, file);
+  }
+  return [...latest.values()];
+}
+
+/** How many teams chose each answer, every answer listed from zero. */
+export function countAnswers(poll: Poll, ballots: readonly StoredBallot[]): PollCounts {
+  const counts: PollCounts = {};
+  for (const question of poll.questions) {
+    counts[question.id] = Object.fromEntries(answerIds(question).map((id) => [id, 0]));
+  }
+  for (const ballot of ballots) {
+    for (const question of poll.questions) {
+      const tally = counts[question.id];
+      for (const answer of ballot.answers[question.id] ?? []) {
+        if (answer in tally) tally[answer] += 1;
+      }
+    }
+  }
+  return counts;
 }
 
 export type PollsHandlerOptions = {
@@ -355,17 +350,11 @@ export function createPollsHandler({ polls, store, now = () => new Date() }: Pol
     const files = await store.list();
     const body: PollsResponse = {
       now: at.toISOString(),
-      polls: polls().map((poll) => {
-        const pollFiles = files.filter((file) => file.pollId === poll.id);
-        const state = pollStatus(poll, at, pollFiles);
-        return {
-          ...poll,
-          ...state,
-          votedRosterIds: latestByTeam(countedFiles(pollFiles, state)).map(
-            ({ file }) => file.rosterId,
-          ),
-        };
-      }),
+      polls: polls().map((poll) => ({
+        ...poll,
+        status: pollStatus(poll, at),
+        voteCount: latestByTeam(countedFiles(poll, files)).length,
+      })),
     };
     return json(body);
   }
@@ -373,25 +362,18 @@ export function createPollsHandler({ polls, store, now = () => new Date() }: Pol
   async function pollDetail(id: string, at: Date): Promise<Response> {
     const poll = polls().find((candidate) => candidate.id === id);
     if (!poll) return json({ error: 'No poll by that name.' }, 404);
-    const files = await store.list(poll.id);
-    const state = pollStatus(poll, at, files);
-    const { status } = state;
+    const status = pollStatus(poll, at);
     const resultsVisible =
       status === 'closed' || (status === 'open' && poll.resultsWhileOpen === true);
-    const latest = latestByTeam(countedFiles(files, state));
-    const ballots: Ballot[] = await Promise.all(
-      latest.map(async ({ file, changes }) => ({
-        rosterId: file.rosterId,
-        votedAt: file.votedAt,
-        changes,
-        ...(resultsVisible ? { answers: (await store.read(file)).answers } : {}),
-      })),
-    );
+    const latest = latestByTeam(countedFiles(poll, await store.list(poll.id)));
     const body: PollDetailResponse = {
       now: at.toISOString(),
-      poll: { ...poll, ...state },
-      resultsVisible,
-      ballots,
+      poll: { ...poll, status },
+      voteCount: latest.length,
+      // Ballots are read only when their totals can be shown.
+      results: resultsVisible
+        ? countAnswers(poll, await Promise.all(latest.map((file) => store.read(file))))
+        : null,
     };
     return json(body);
   }
@@ -408,9 +390,7 @@ export function createPollsHandler({ polls, store, now = () => new Date() }: Pol
     if (!isRecord(body)) return json({ error: 'That ballot could not be read.' }, 400);
     const poll = polls().find((candidate) => candidate.id === body.pollId);
     if (!poll) return json({ error: 'No poll by that name.' }, 404);
-    // Only a poll without closesAt needs its ballots to know whether it is still open.
-    const files = poll.closesAt === undefined ? await store.list(poll.id) : [];
-    const { status } = pollStatus(poll, at, files);
+    const status = pollStatus(poll, at);
     if (status !== 'open') {
       return json(
         { error: status === 'upcoming' ? 'This poll is not open yet.' : 'This poll has closed.' },
@@ -422,7 +402,7 @@ export function createPollsHandler({ polls, store, now = () => new Date() }: Pol
       typeof rosterId !== 'number' ||
       !Number.isInteger(rosterId) ||
       rosterId < 1 ||
-      rosterId > (poll.teamCount ?? MAX_ROSTER_ID)
+      rosterId > poll.teamCount
     ) {
       return json({ error: 'Pick your team.' }, 400);
     }

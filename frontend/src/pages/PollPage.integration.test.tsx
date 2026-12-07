@@ -1,7 +1,8 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
-import PollPage, { POLL_TEAM_STORAGE_KEY } from './PollPage';
+import PollPage from './PollPage';
+import { POLL_TEAM_STORAGE_KEY, pollVoteStorageKey } from '../polls/deviceVote';
 import { formatPollTime } from '../polls/format';
 import type { PollDetailResponse, VoteRequest } from '../polls/types';
 import { server } from '../test/server';
@@ -53,7 +54,7 @@ describe('PollPage', () => {
     window.localStorage.clear();
   });
 
-  it('records a vote for the chosen team and shows it in the turnout', async () => {
+  it('records a vote for the chosen team, remembers it on this device, and updates the count', async () => {
     const posted: VoteRequest[] = [];
     let current = mockOpenPollDetail;
     renderPoll(mockOpenPoll.id, {
@@ -63,15 +64,8 @@ describe('PollPage', () => {
     });
     server.use(
       http.post('*/api/polls', async ({ request }) => {
-        const vote = (await request.json()) as VoteRequest;
-        posted.push(vote);
-        current = {
-          ...current,
-          ballots: [
-            ...current.ballots,
-            { rosterId: vote.rosterId, votedAt: mockPollNow, changes: 0 },
-          ],
-        };
+        posted.push((await request.json()) as VoteRequest);
+        current = { ...current, voteCount: current.voteCount + 1 };
         return HttpResponse.json({ votedAt: mockPollNow }, { status: 201 });
       }),
     );
@@ -83,8 +77,11 @@ describe('PollPage', () => {
       screen.getByText(`Open until ${formatPollTime(mockOpenPoll.closesAt)}`),
     ).toBeInTheDocument();
     expect(screen.getByText('Passes with 9 of 12 teams (75%).')).toBeInTheDocument();
+    expect(screen.getByText('2 of 12 teams have voted.')).toBeInTheDocument();
     expect(
-      screen.getByText(/How each team voted appears when the poll closes/),
+      screen.getByText(
+        `The totals appear when the poll closes, ${formatPollTime(mockOpenPoll.closesAt)}.`,
+      ),
     ).toBeInTheDocument();
 
     const submit = screen.getByRole('button', { name: 'Submit vote' });
@@ -110,37 +107,54 @@ describe('PollPage', () => {
     expect(await screen.findByText(/Vote recorded for/)).toHaveTextContent(
       `Vote recorded for ${teamName(7)}, ${formatPollTime(mockPollNow)}.`,
     );
-    expect(posted).toEqual([
-      {
-        pollId: mockOpenPoll.id,
-        rosterId: 7,
-        answers: { adopt: ['with-majority'], 'draft-weekend': ['aug-22', 'sep-5'] },
-      },
-    ]);
-    expect(
-      await screen.findByRole('heading', { name: 'Who has voted (3 of 12)' }),
-    ).toBeInTheDocument();
+    const answers = { adopt: ['with-majority'], 'draft-weekend': ['aug-22', 'sep-5'] };
+    expect(posted).toEqual([{ pollId: mockOpenPoll.id, rosterId: 7, answers }]);
+    expect(await screen.findByText('3 of 12 teams have voted.')).toBeInTheDocument();
     expect(window.localStorage.getItem(POLL_TEAM_STORAGE_KEY)).toBe('7');
+    expect(
+      JSON.parse(window.localStorage.getItem(pollVoteStorageKey(mockOpenPoll.id)) ?? 'null'),
+    ).toEqual({ rosterId: 7, votedAt: mockPollNow, answers });
     expect(screen.getByRole('button', { name: 'Change vote' })).toBeInTheDocument();
   });
 
-  it("shows who has voted, when, and who it's waiting on, without how they voted", async () => {
+  it('shows how many teams have voted, never which', async () => {
     window.localStorage.setItem(POLL_TEAM_STORAGE_KEY, '5');
     renderPoll(mockOpenPoll.id, { [mockOpenPoll.id]: mockOpenPollDetail });
 
-    const turnout = within(await screen.findByRole('region', { name: 'Who has voted (2 of 12)' }));
-    expect(turnout.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      `${teamName(2)} ${formatPollTime(mockOpenPollDetail.ballots[0].votedAt)}`,
-      `${teamName(5)} ${formatPollTime(mockOpenPollDetail.ballots[1].votedAt)} (changed 2 times)`,
-    ]);
-    expect(turnout.getByText(/Waiting on:/).parentElement).not.toHaveTextContent(teamName(5));
-
-    // The remembered team has voted, so the ballot offers to change it.
-    expect(screen.getByRole('combobox', { name: /your team/i })).toHaveValue('5');
-    expect(screen.getByRole('status')).toHaveTextContent(
-      `${teamName(5)} voted ${formatPollTime(mockOpenPollDetail.ballots[1].votedAt)}. Voting again replaces that vote until the poll closes.`,
+    expect(await screen.findByText('2 of 12 teams have voted.')).toBeInTheDocument();
+    expect(screen.getByText(/Votes are anonymous/)).toHaveTextContent(
+      'Pick your own team. Votes are anonymous: the site shows only how many teams have voted, and the totals once the poll closes.',
     );
+    // The remembered team is offered, but nothing says whether it has voted.
+    expect(screen.getByRole('combobox', { name: /your team/i })).toHaveValue('5');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Submit vote' })).toBeInTheDocument();
+    expect(screen.queryByText(/waiting on|who has voted/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: /votes so far|results/i })).not.toBeInTheDocument();
+  });
+
+  it("shows this device's own vote and offers to change it", async () => {
+    const votedAt = '2026-12-08T18:30:00.000Z';
+    window.localStorage.setItem(
+      pollVoteStorageKey(mockOpenPoll.id),
+      JSON.stringify({
+        rosterId: 5,
+        votedAt,
+        answers: { adopt: ['no'], 'draft-weekend': ['aug-29'] },
+      }),
+    );
+    renderPoll(mockOpenPoll.id, { [mockOpenPoll.id]: mockOpenPollDetail });
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      `You voted from this device as ${teamName(5)}, ${formatPollTime(votedAt)}. Voting again replaces that vote until the poll closes.`,
+    );
+    expect(screen.getByRole('combobox', { name: /your team/i })).toHaveValue('5');
+    expect(screen.getByRole('radio', { name: 'No' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'August 29' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Change vote' })).toBeEnabled();
+
+    selectTeam(6);
+    expect(screen.getByRole('button', { name: 'Submit vote' })).toBeEnabled();
   });
 
   it('keeps the ballot and explains when the vote is refused', async () => {
@@ -161,25 +175,30 @@ describe('PollPage', () => {
     );
     expect(screen.getByRole('radio', { name: 'Yes' })).toBeChecked();
     expect(window.localStorage.getItem(POLL_TEAM_STORAGE_KEY)).toBeNull();
+    expect(window.localStorage.getItem(pollVoteStorageKey(mockOpenPoll.id))).toBeNull();
   });
 
-  it('counts a closed poll under the constitution and lists every team', async () => {
+  it('counts a closed poll under the constitution in totals, naming no team', async () => {
     renderPoll(mockClosedPollDetail.poll.id, {
       [mockClosedPollDetail.poll.id]: mockClosedPollDetail,
     });
 
-    const results = within(await screen.findByRole('region', { name: 'Results' }));
+    const region = await screen.findByRole('region', { name: 'Results' });
+    const results = within(region);
     expect(screen.queryByRole('button', { name: /submit vote/i })).not.toBeInTheDocument();
+    expect(screen.getByText('11 of 12 teams have voted.')).toBeInTheDocument();
     expect(results.getByText('Failed: 8-3 effective tally; 9 required')).toBeInTheDocument();
-    const rows = results.getAllByRole('listitem').map((item) => item.textContent);
-    expect(rows).toContain(
-      `I'm with the majority (3) counted as Yes${[9, 10, 11].map(teamName).join(', ')}`,
-    );
-    expect(rows).toContain(`Did not vote (1)${teamName(12)}`);
-    expect(rows).toContain(
-      `August 22 (6)Most votes${[1, 2, 4, 6, 9, 11].map(teamName).join(', ')}`,
-    );
-    expect(rows).toContain(`September 5 (2)${[5, 8].map(teamName).join(', ')}`);
+    expect(results.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Yes: 5 teams',
+      'No: 3 teams',
+      "I'm with the majority: 3 teams (counted as Yes)",
+      'Did not vote: 1 team',
+      'August 22: 6 teamsMost votes',
+      'August 29: 4 teams',
+      'September 5: 2 teams',
+      'Did not vote: 1 team',
+    ]);
+    for (const team of teams) expect(region).not.toHaveTextContent(team.teamName);
   });
 
   it('lists the questions of an upcoming poll and says when voting opens', async () => {
@@ -194,21 +213,23 @@ describe('PollPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('listitem')).toHaveTextContent('Which design?');
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: /who has voted/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/teams? (has|have) voted/)).not.toBeInTheDocument();
   });
 
-  it('keeps a poll open until every team has voted, hiding votes until then', async () => {
+  it('keeps a poll without a closing time open until the Commissioner closes it', async () => {
     const detail: PollDetailResponse = {
       now: mockPollNow,
       poll: { ...mockOpenEndedPoll, status: 'open' },
-      resultsVisible: false,
-      ballots: [],
+      voteCount: 12,
+      results: null,
     };
     renderPoll(mockOpenEndedPoll.id, { [mockOpenEndedPoll.id]: detail });
 
-    expect(await screen.findByText('Open until every team has voted')).toBeInTheDocument();
+    expect(await screen.findByText('Open until the Commissioner closes it')).toBeInTheDocument();
+    // Every team voting does not close it.
+    expect(screen.getByText('12 of 12 teams have voted.')).toBeInTheDocument();
     expect(
-      screen.getByText('How each team voted appears once every team has voted.'),
+      screen.getByText('The totals appear when the Commissioner closes the poll.'),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Submit vote' })).toBeInTheDocument();
   });
@@ -221,7 +242,7 @@ describe('PollPage', () => {
     expect(screen.getByRole('link', { name: 'All polls' })).toHaveAttribute('href', '/polls');
   });
 
-  it('still confirms the vote when refreshing the turnout fails', async () => {
+  it('still confirms the vote when refreshing the count fails', async () => {
     let calls = 0;
     renderPoll(mockOpenPoll.id, {
       get [mockOpenPoll.id]() {
@@ -240,8 +261,9 @@ describe('PollPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Submit vote' }));
 
     expect(await screen.findByText(/Vote recorded for/)).toBeInTheDocument();
+    // Submitting is over: the device remembers the vote, so the button offers to change it.
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Submit vote' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Change vote' })).toBeEnabled();
     });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });

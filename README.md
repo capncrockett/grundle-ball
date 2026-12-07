@@ -73,7 +73,7 @@ Production is hosted at <https://grundle-ball.vercel.app>. A live root check ret
 | `/local/draft-intel`           | Restricted local/staging draft patterns, ADP, mock, and IDP planning tools                   |
 | `/constitution`                | Current in-repo constitution and review-draft PDF link                                       |
 | `/polls`                       | League polls: open, upcoming, and closed                                                     |
-| `/polls/:pollId`               | One poll: vote as your team, see who has voted, and the results once it closes               |
+| `/polls/:pollId`               | One poll: vote as your team, see how many teams have voted, and the totals once it closes    |
 | `/sister-league`               | Unlisted Sister League (separate ESPN league) outlook, bubble watch, and scoring             |
 | `/beta/grundle-bowl`           | Opens the Beta's If Today view until the regular season is final, then Live                  |
 | `/beta/grundle-bowl/standings` | Standings under the proposal, with Outlook bars by starting spot                             |

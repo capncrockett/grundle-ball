@@ -130,7 +130,7 @@ frontend/src/content/polls.json (checked in, validated)
   -> polls/tally.ts: constitution section 14 thresholds and "I'm with the majority"
 ```
 
-The browser never reads Blob directly. Teams are chosen on trust; the page shows which teams have voted and when. Ballots on non-production deployments are stored under `preview/`. Locally, Vite serves the same handler with a gitignored `.polls-dev/` file store. Details are in [polls.md](polls.md).
+The browser never reads Blob directly. Teams are chosen on trust, and votes are anonymous: the function reports only how many teams have voted and the answer totals. Ballots on non-production deployments are stored under `preview/`. Locally, Vite serves the same handler with a gitignored `.polls-dev/` file store. Details are in [polls.md](polls.md).
 
 ## Maintenance tooling and stored history
 

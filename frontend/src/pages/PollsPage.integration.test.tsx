@@ -43,20 +43,12 @@ describe('PollsPage', () => {
     );
   });
 
-  it('lists a poll open until every team votes after dated ones, and dates one closed by the last vote', async () => {
-    const closedAt = '2026-12-08T03:00:00.000Z';
+  it('lists a poll with no closing time after dated ones', async () => {
     const response = {
       now: mockPollNow,
       polls: [
-        { ...mockOpenEndedPoll, status: 'open', votedRosterIds: [1] },
-        { ...mockOpenPoll, status: 'open', votedRosterIds: [2, 5] },
-        {
-          ...mockOpenEndedPoll,
-          id: 'closed-by-the-last-vote',
-          status: 'closed',
-          closedAt,
-          votedRosterIds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
-        },
+        { ...mockOpenEndedPoll, status: 'open', voteCount: 1 },
+        { ...mockOpenPoll, status: 'open', voteCount: 2 },
       ],
     } satisfies PollsResponse;
     server.use(http.get('*/api/polls', () => HttpResponse.json(response)));
@@ -68,11 +60,7 @@ describe('PollsPage', () => {
       `/polls/${mockOpenPoll.id}`,
       `/polls/${mockOpenEndedPoll.id}`,
     ]);
-    expect(links[1]).toHaveTextContent('Open until every team has voted1 team has voted');
-    const closed = within(screen.getByRole('region', { name: 'Closed' }));
-    expect(closed.getByRole('link')).toHaveTextContent(
-      `Closed ${formatPollTime(closedAt)}12 teams have voted`,
-    );
+    expect(links[1]).toHaveTextContent('Open until the Commissioner closes it1 team has voted');
   });
 
   it('says when there are no polls yet', async () => {

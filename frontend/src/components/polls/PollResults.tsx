@@ -1,29 +1,25 @@
 // frontend/src/components/polls/PollResults.tsx
 //
-// How each team voted, question by question. Shown once a poll closes, or
-// while it is open when the poll sets resultsWhileOpen.
+// How the league voted, question by question. Votes are anonymous, so this
+// shows totals only, never which team chose what. Shown once a poll closes,
+// or while it is open when the poll sets resultsWhileOpen.
 
-import type { Team } from '../../models/fantasy';
 import { tallyChoice, tallyYesNo } from '../../polls/tally';
-import type { Ballot, PollQuestion, PollWithStatus } from '../../polls/types';
+import type { PollCounts, PollQuestion, PollWithStatus } from '../../polls/types';
 
-type Row = { label: string; rosterIds: number[]; note?: string; leading?: boolean };
+type Row = { label: string; votes: number; note?: string; leading?: boolean };
 
-function ResultRows({ rows, teamName }: { rows: Row[]; teamName: (rosterId: number) => string }) {
+const teamsLabel = (votes: number): string =>
+  votes === 1 ? '1 team' : `${votes.toString()} teams`;
+
+function ResultRows({ rows }: { rows: Row[] }) {
   return (
     <ul className="space-y-1.5 text-sm">
       {rows.map((row) => (
         <li key={row.label}>
-          <span className="font-semibold">
-            {row.label} ({row.rosterIds.length})
-          </span>
+          <span className="font-semibold">{row.label}:</span> {teamsLabel(row.votes)}
           {row.leading && <span className="badge badge-sm badge-primary ml-2">Most votes</span>}
-          {row.note && <span className="text-xs text-base-content/60"> {row.note}</span>}
-          {row.rosterIds.length > 0 && (
-            <span className="block text-base-content/70">
-              {row.rosterIds.map(teamName).join(', ')}
-            </span>
-          )}
+          {row.note && <span className="text-xs text-base-content/60"> ({row.note})</span>}
         </li>
       ))}
     </ul>
@@ -38,37 +34,34 @@ const DELEGATED_NOTES = {
 
 function QuestionResult({
   question,
-  ballots,
+  counts,
   open,
-  leagueRosterIds,
-  teamName,
+  teamCount,
+  voteCount,
 }: {
   question: PollQuestion;
-  ballots: Ballot[];
+  counts: PollCounts[string];
   open: boolean;
-  leagueRosterIds: number[];
-  teamName: (rosterId: number) => string;
+  teamCount: number;
+  voteCount: number;
 }) {
-  const voted = new Set(ballots.map((ballot) => ballot.rosterId));
   const missing: Row = {
     label: open ? 'Not voted yet' : 'Did not vote',
-    rosterIds: leagueRosterIds.filter((rosterId) => !voted.has(rosterId)),
+    votes: Math.max(teamCount - voteCount, 0),
   };
 
   if (question.type === 'yes-no') {
-    const tally = tallyYesNo(question, ballots, leagueRosterIds);
+    const tally = tallyYesNo(question, counts, teamCount);
     const rows: Row[] = [
-      { label: 'Yes', rosterIds: tally.yes },
-      { label: 'No', rosterIds: tally.no },
+      { label: 'Yes', votes: tally.yes },
+      { label: 'No', votes: tally.no },
       ...(question.withMajority
         ? [
             {
               label: "I'm with the majority",
-              rosterIds: tally.withMajority,
+              votes: tally.withMajority,
               note:
-                tally.withMajority.length > 0
-                  ? DELEGATED_NOTES[tally.delegatedTo ?? 'tie']
-                  : undefined,
+                tally.withMajority > 0 ? DELEGATED_NOTES[tally.delegatedTo ?? 'tie'] : undefined,
             },
           ]
         : []),
@@ -81,36 +74,30 @@ function QuestionResult({
             ? `So far ${tally.effectiveYes.toString()}-${tally.effectiveNo.toString()}; ${tally.required.toString()} needed to pass`
             : tally.summary}
         </p>
-        <ResultRows rows={rows} teamName={teamName} />
+        <ResultRows rows={rows} />
       </>
     );
   }
 
-  const tally = tallyChoice(question, ballots, leagueRosterIds);
+  const tally = tallyChoice(question, counts);
   const leaders = new Set(tally.leaders.map((option) => option.id));
   return (
     <ResultRows
       rows={[
-        ...tally.options.map(({ option, rosterIds }) => ({
+        ...tally.options.map(({ option, votes }) => ({
           label: option.label,
-          rosterIds,
+          votes,
           leading: leaders.has(option.id),
         })),
         missing,
       ]}
-      teamName={teamName}
     />
   );
 }
 
-type PollResultsProps = { poll: PollWithStatus; ballots: Ballot[]; teams: Team[] };
+type PollResultsProps = { poll: PollWithStatus; results: PollCounts; voteCount: number };
 
-export function PollResults({ poll, ballots, teams }: PollResultsProps) {
-  const leagueRosterIds = teams.map((team) => team.sleeperRosterId);
-  const names = new Map(teams.map((team) => [team.sleeperRosterId, team.teamName]));
-  const teamName = (rosterId: number) => names.get(rosterId) ?? `Roster ${rosterId.toString()}`;
-  const leagueBallots = ballots.filter((ballot) => names.has(ballot.rosterId));
-
+export function PollResults({ poll, results, voteCount }: PollResultsProps) {
   return (
     <section aria-labelledby="poll-results" className="space-y-3">
       <h2 id="poll-results" className="text-lg font-semibold">
@@ -122,10 +109,10 @@ export function PollResults({ poll, ballots, teams }: PollResultsProps) {
             <h3 className="font-medium">{question.prompt}</h3>
             <QuestionResult
               question={question}
-              ballots={leagueBallots}
+              counts={results[question.id] ?? {}}
               open={poll.status === 'open'}
-              leagueRosterIds={leagueRosterIds}
-              teamName={teamName}
+              teamCount={poll.teamCount}
+              voteCount={voteCount}
             />
           </div>
         </div>

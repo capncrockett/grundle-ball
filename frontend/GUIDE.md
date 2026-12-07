@@ -126,7 +126,7 @@ frontend/
 - `/history` shows canonical annual draftboards and Team-specific keeper history.
 - `/local/draft-intel` provides completed-draft patterns, Keeper-Adjusted ADP, mock observations, and an IDP plan. Vite includes it for local development and approved staging builds; runtime access requires localhost or the exact protected staging hostname.
 - `/constitution` renders the current Markdown constitution and links the hosted review-draft PDF.
-- `/polls` lists open, upcoming, and closed league polls; `/polls/:pollId` takes a team's vote and shows turnout, then results once the poll closes.
+- `/polls` lists open, upcoming, and closed league polls; `/polls/:pollId` takes a team's vote and shows how many teams have voted, then the totals once the poll closes. Votes are anonymous.
 - `/beta/grundle-bowl` opens `/beta/grundle-bowl/if-today` until Sleeper has recorded the final regular-season week, then `/beta/grundle-bowl/live`, matching the Playoffs page's default.
 - `/beta/grundle-bowl/standings` is the Standings page (`StandingsPage` with a `StandingsView`) under the proposal: what each seed plays for, Outlook bars split by where each seed would start (`bracket/outlook.ts`), and a glossary where `x` marks a Champ Bowl spot.
 - `/beta/grundle-bowl/live` applies real playoff outcomes to the custom Beta bracket once the regular season is final, and shows the shared not-live notice before then.
@@ -248,10 +248,10 @@ The Beta Standings view renders `StandingsPage` itself, so its data, seeding, an
 
 ### Polls
 
-1. `api/polls.ts` (a Vercel function at the repository root) loads and validates `src/content/polls.json`, and gives each poll a status from the server clock, or, for a poll without `closesAt`, from whether every team has voted.
-2. `src/api/polls.ts` fetches the list or one poll from `/api/polls`. Answers are withheld while a poll is open unless it sets `resultsWhileOpen`.
-3. `PollPage` loads the poll and the league's teams from Sleeper. A manager picks their team (remembered in `localStorage`), answers, and posts the ballot; the latest ballot per team counts.
-4. `polls/tally.ts` counts yes-no questions under constitution section 14 (thresholds out of every team, "I'm with the majority") and choice questions by option.
+1. `api/polls.ts` (a Vercel function at the repository root) loads and validates `src/content/polls.json`, and gives each poll a status from the server clock (a poll without `closesAt` stays open until a change adds it).
+2. `src/api/polls.ts` fetches the list or one poll from `/api/polls`. Votes are anonymous: the function returns only how many teams have voted and, once results are visible, the total for each answer, never which team voted or how.
+3. `PollPage` loads the poll and the league's teams from Sleeper. A manager picks their team, answers, and posts the ballot; the latest ballot per team counts. `polls/deviceVote.ts` keeps the vote in that browser's `localStorage`, so its voter can see and change it there.
+4. `polls/tally.ts` turns the totals into results: yes-no questions under constitution section 14 (thresholds out of the poll's `teamCount`, "I'm with the majority") and choice questions by option.
 
 `npm run dev` serves `/api/polls` through `scripts/pollsDevApi.ts`, storing ballots in the gitignored `.polls-dev/`. See [docs/polls.md](../docs/polls.md).
 

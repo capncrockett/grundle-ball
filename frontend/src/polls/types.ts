@@ -38,14 +38,14 @@ export type Poll = {
   description?: string;
   /** ISO 8601 with a UTC offset, such as 2026-12-06T09:00:00-08:00. */
   opensAt: string;
-  /** When voting ends. Omit to keep the poll open until every team has voted. */
+  /** When voting ends. Omit to keep the poll open until a later change adds it. */
   closesAt?: string;
   /**
    * Teams in the league. Sleeper numbers rosters 1 to this count, so ballots
-   * for any other roster are refused. Required when closesAt is omitted.
+   * for any other roster are refused, and a vote passes against this many.
    */
-  teamCount?: number;
-  /** Show how teams voted while the poll is open. Otherwise votes show once it closes. */
+  teamCount: number;
+  /** Show the answer totals while the poll is open. Otherwise they show once it closes. */
   resultsWhileOpen?: boolean;
   questions: PollQuestion[];
 };
@@ -57,34 +57,29 @@ export type PollAnswers = Record<string, string[]>;
 
 export type PollStatus = 'upcoming' | 'open' | 'closed';
 
-/** A team's latest ballot in a poll. */
-export type Ballot = {
-  rosterId: number;
-  votedAt: string;
-  /** How many earlier ballots this team replaced. */
-  changes: number;
-  /** Present only once results are visible. */
-  answers?: PollAnswers;
-};
+/**
+ * How many teams chose each answer, by question id and then option id (a
+ * yes-no question's options are its YesNoAnswer values). Votes are anonymous,
+ * so totals are all the polls function ever reports about them.
+ */
+export type PollCounts = Record<string, Record<string, number>>;
 
-export type PollWithStatus = Poll & {
-  status: PollStatus;
-  /** Once closed: closesAt, or when the last team voted. */
-  closedAt?: string;
-};
+export type PollWithStatus = Poll & { status: PollStatus };
 
 /** GET /api/polls */
 export type PollsResponse = {
   now: string;
-  polls: (PollWithStatus & { votedRosterIds: number[] })[];
+  /** voteCount: how many teams have voted, never which. */
+  polls: (PollWithStatus & { voteCount: number })[];
 };
 
 /** GET /api/polls?id=<poll id> */
 export type PollDetailResponse = {
   now: string;
   poll: PollWithStatus;
-  resultsVisible: boolean;
-  ballots: Ballot[];
+  voteCount: number;
+  /** The answer totals once the poll closes (or while open with resultsWhileOpen), else null. */
+  results: PollCounts | null;
 };
 
 /** POST /api/polls */
