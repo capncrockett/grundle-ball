@@ -5,7 +5,7 @@
 // count and the answer totals, so this page cannot show which teams voted or
 // how. The browser that cast a vote remembers it, so its voter can see it.
 
-import { useCallback, useEffect, useState, type SubmitEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getPoll, submitVote } from '../api/polls';
 import { getLeague, getLeagueRosters, getLeagueUsers } from '../api/sleeper';
@@ -48,13 +48,20 @@ export default function PollPage() {
   const [recorded, setRecorded] = useState<{ teamName: string; votedAt: string } | null>(null);
   const [myVote, setMyVote] = useState<DeviceVote | null>(null);
 
+  // Requests for the poll can overlap (a return to the tab, a refused vote,
+  // the closing time) and finish in any order. Only the newest one's answer
+  // is shown, so an older reply cannot reopen a poll that has closed.
+  const latestRequest = useRef(0);
   const refresh = useCallback(async () => {
-    setDetail(await getPoll(pollId));
+    const request = ++latestRequest.current;
+    const next = await getPoll(pollId);
+    if (request === latestRequest.current) setDetail(next);
   }, [pollId]);
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
+      const request = ++latestRequest.current;
       try {
         const [poll, league, users, rosters] = await Promise.all([
           getPoll(pollId),
@@ -63,7 +70,7 @@ export default function PollPage() {
           getLeagueRosters(LEAGUE_ID),
         ]);
         if (cancelled) return;
-        setDetail(poll);
+        if (request === latestRequest.current) setDetail(poll);
         const mine = readDeviceVote(poll.poll);
         setMyVote(mine);
         setAnswers(mine?.answers ?? {});

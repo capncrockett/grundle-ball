@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import PollPage from './PollPage';
@@ -371,6 +371,63 @@ describe('PollPage', () => {
     expect(await screen.findByText('5 of 12 teams have voted.')).toBeInTheDocument();
     expect(fetches).toBe(2);
     jest.restoreAllMocks();
+  });
+
+  it('keeps the newer poll state when an older refresh returns last', async () => {
+    // From Codex's reproducer (T-008): a return-to-tab GET is still in flight
+    // when a vote is refused and the page fetches the closed poll. The older
+    // GET's open poll arrives last and must not bring the ballot back.
+    let gets = 0;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const closed: PollDetailResponse = {
+      ...mockClosedPollDetail,
+      poll: { ...mockClosedPollDetail.poll, id: mockOpenPoll.id },
+    };
+    server.use(
+      http.get('*/api/polls', async () => {
+        gets += 1;
+        if (gets === 2) {
+          await held;
+          return HttpResponse.json(mockOpenPollDetail);
+        }
+        return HttpResponse.json(gets === 1 ? mockOpenPollDetail : closed);
+      }),
+      http.post('*/api/polls', () =>
+        HttpResponse.json({ error: 'This poll has closed.' }, { status: 409 }),
+      ),
+    );
+    renderWithRouter(
+      <Routes>
+        <Route path="/polls/:pollId" element={<PollPage />} />
+      </Routes>,
+      { route: `/polls/${mockOpenPoll.id}` },
+    );
+    try {
+      await screen.findByRole('heading', { name: 'Keeper Bowl re-vote' });
+      jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 31_000);
+      fireEvent.focus(window);
+      await waitFor(() => {
+        expect(gets).toBe(2);
+      });
+      selectTeam(3);
+      fireEvent.click(screen.getByRole('radio', { name: 'Yes' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'August 29' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Submit vote' }));
+      expect(await screen.findByRole('region', { name: 'Results' })).toBeInTheDocument();
+
+      await act(async () => {
+        release();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(screen.queryByRole('button', { name: 'Submit vote' })).not.toBeInTheDocument();
+      expect(screen.getByRole('region', { name: 'Results' })).toBeInTheDocument();
+    } finally {
+      release();
+      jest.restoreAllMocks();
+    }
   });
 
   it('does not refresh a closed poll when the tab comes back', async () => {
